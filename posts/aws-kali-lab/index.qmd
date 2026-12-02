@@ -2,7 +2,7 @@
 title: "Kali on AWS"
 subtitle: "Running a hacking lab on an EC2 instance"
 author: "Martin Frigaard"
-date: "2026-11-24"
+date: "2026-12-06"
 categories: [Linux, bash, Infrastructure]
 draft: true
 toc: true
@@ -19,7 +19,7 @@ toc-location: right
 source("../_common.R")
 ```
 
-Chapter 3 of [Black Hat Bash](https://nostarch.com/blackhatbash) (by Dolev Farhi and Nick Aleks) builds a hacking lab on a local virtual machine. I didn't want that lab on my laptop. A machine full of deliberately vulnerable services is the kind of thing I'd rather keep somewhere I can stop, snapshot, and throw away. In this post I'll cover how I moved the book's lab onto an AWS EC2 instance, and how each of the book's safety precautions translates to the cloud.
+A great book for networking and bash scripts is [Black Hat Bash](https://nostarch.com/blackhatbash) by Dolev Farhi and Nick Aleks. Chapter 3 covers building a hacking lab on a local virtual machine, but I was worried about having the lab on my laptop. A machine full of deliberately vulnerable services is the kind of thing I'd rather keep somewhere I can stop, snapshot, and blow away. In this post I'll cover how I moved the book's lab onto an AWS EC2 instance, and how each of the book's safety precautions translates to the cloud.
 
 ## What does the lab need?
 

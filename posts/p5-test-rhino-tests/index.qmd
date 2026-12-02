@@ -32,7 +32,6 @@ execute:
 #| eval: true 
 #| echo: false 
 #| include: false
-source("https://raw.githubusercontent.com/mjfrigaard/sapkgs/mstsap/tests/testthat/helper.R")
 source("../_common.R")
 options(scipen = 999)
 library(shiny)
@@ -76,22 +75,14 @@ This post demonstrates some of the updated features to the [`rhino` framework.](
 
 The [`rhino` framework](https://appsilon.github.io/rhino/index.html) from [Appsilon](https://appsilon.com/) introduces a novel method for developing your Shiny application. Unlike the `golem` and `leprechaun` frameworks, `rhino` applications are not built inside R packages.
 
-The example `rhino` application we'll be using comes from the [`sapkgs` repo](https://github.com/mjfrigaard/sapkgs/tree/rtapp). You can access this app using the following commands in the Terminal:
+The example `rhino` application we'll be using comes from the [`rap` repo](https://github.com/mjfrigaard/rap). You can access this app using the following commands in the Terminal:
 
 ```{bash}
 #| eval: false
 #| code-fold: false
-git clone https://github.com/mjfrigaard/sapkgs.git
-cd sapkgs
-open sapkgs.Rproj
-```
-
-Then checkout the `rtapp` branch:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-git checkout rtapp
+git clone https://github.com/mjfrigaard/rap.git
+cd rap
+open rap.Rproj
 ```
 
 ## Build pane
@@ -112,7 +103,7 @@ This isn't required, but it removes the temptation to run any `devtools` functio
 
 ## App structure
 
-The rhino application in `rtapp` includes a layout with `bslib` and the `movies` data from [Building Web Applications with Shiny](https://rstudio-education.github.io/shiny-course/).
+The rhino application in `rap` includes a layout with `bslib` and the `movies` data from [Building Web Applications with Shiny](https://rstudio-education.github.io/shiny-course/).
 
 
 

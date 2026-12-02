@@ -74,7 +74,7 @@ This series on testing has been updated with recent changes in `testthat`, `shin
   ")
 ```
 
-This is the second post in a series on testing Shiny applications. I'll cover testing Shiny module server functions using the [`testhat` package](https://testthat.r-lib.org/) *outside* of an R package structure. The [`noap`](https://github.com/mjfrigaard/sapkgs/tree/noap) branch of the [`sapkgs`](https://github.com/mjfrigaard/sapkgs). 
+This is the second post in a series on testing Shiny applications. I'll cover testing Shiny module server functions using the [`testhat` package](https://testthat.r-lib.org/) *outside* of an R package structure. The code is in the [`noap` repo](https://github.com/mjfrigaard/noap). 
 
 
 ## Testing module server functions
@@ -85,7 +85,7 @@ For more information regarding performing tests outside of the package environme
 
 ### ABC App
 
-`testthat` is designed to perform unit tests in R packages, but not all Shiny apps begin as R packages. The Shiny application we'll be using for this demonstration has been written using [Shiny modules](https://shiny.posit.co/r/articles/improve/modules/) and a single [utility function](https://github.com/mjfrigaard/sapkgs/blob/noap/utils.R). 
+`testthat` is designed to perform unit tests in R packages, but not all Shiny apps begin as R packages. The Shiny application we'll be using for this demonstration has been written using [Shiny modules](https://shiny.posit.co/r/articles/improve/modules/) and a single [utility function](https://github.com/mjfrigaard/noap/blob/main/utils.R). 
 
 The standalone application function (`launchApp()`) is stored in `app.R`, the modules are contained in `modules.R`, and the single utility function is stored in `utils.R`: 
 
@@ -95,7 +95,7 @@ The standalone application function (`launchApp()`) is stored in `app.R`, the mo
 ├── README.md
 ├── app.R
 ├── modules.R
-├── sapkgs.Rproj
+├── noap.Rproj
 ├── tests/
 │   ├── testthat/
 │   │   ├── test-mod_abc_server.R
@@ -441,6 +441,6 @@ The example above provides a workflow for using `testServer()` with `testthat` *
 
     - [x]   Check output values with `output$txt`
 
-This concludes running tests on `noap`. Ideally, Shiny applications are developed as an R package (which I'll cover in future posts), but now you know how to perform tests if this isn't the case. The files for this demonstration are located [here.](https://github.com/mjfrigaard/sapkgs/tree/noap).
+This concludes running tests on `noap`. Ideally, Shiny applications are developed as an R package (which I'll cover in future posts), but now you know how to perform tests if this isn't the case. The files for this demonstration are located [here.](https://github.com/mjfrigaard/noap).
 
 For a more comprehensive review of testing, check out the chapters on testing in [R packages](https://r-pkgs.org/testing-basics.html) and [Mastering Shiny](https://mastering-shiny.org/scaling-testing.html).

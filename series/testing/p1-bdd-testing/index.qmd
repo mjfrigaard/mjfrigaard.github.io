@@ -70,7 +70,7 @@ This series on testing has been updated with recent changes in `testthat`, `shin
   ")
 ```
 
-This post is the first in a series on testing Shiny applications. We'll cover developing and testing a set of utility functions for a Shiny app-package using [`testhat`](https://testthat.r-lib.org/). If you'd like to follow along, all the code we'll be using is contained in the [`utap` branch](https://github.com/mjfrigaard/sapkgs) of the `sapkgs` repo on GitHub.
+This post is the first in a series on testing Shiny applications. We'll cover developing and testing a set of utility functions for a Shiny app-package using [`testhat`](https://testthat.r-lib.org/). If you'd like to follow along, all the code we'll be using is contained in the [`utap` repo](https://github.com/mjfrigaard/utap) on GitHub.
 
 ```{r}
 #| label: install_utap
@@ -441,7 +441,7 @@ We've also included a `return_tbl` argument that allows `select_class()` to retu
 
 While developing R functions, I've found the `ast()` function from the [`lobstr` package](https://lobstr.r-lib.org/reference/ast.html) can be great for keeping track of nested function calls.
 
-`select_class()` will have a nested `is_class()` function, which contains a series of test for objects (i.e., `is.logical()`, `is.integer()`, etc.). To keep track of nested functions in `R/` files, sometimes I'll outline the function in an abstract function tree and store this in a [vignette](https://github.com/mjfrigaard/sapkgs/blob/utap/vignettes/utap.Rmd).[^nested-test-location]
+`select_class()` will have a nested `is_class()` function, which contains a series of test for objects (i.e., `is.logical()`, `is.integer()`, etc.). To keep track of nested functions in `R/` files, sometimes I'll outline the function in an abstract function tree and store this in a [vignette](https://github.com/mjfrigaard/utap/blob/main/vignettes/utap.Rmd).[^nested-test-location]
 
 [^nested-test-location]: Both functions are placed in `R/select_class.R`, and both unit tests are also in the `tests/testthat/test-select_class.R` file. 
 
