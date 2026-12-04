@@ -6,7 +6,118 @@ toc: false
 ## Code
 </center>
 
-## Books & Companion Packages
+## R
+
+Below are some projects/packages/apps I've built in R. All of these are public and free to use. 
+
+### How my projects fit together
+
+I mostly build R packages for Shiny applications and data visualizations. Because I spend of a lot of time debugging, I also built a package for pretty call-tacks. I'm also very curious about code complexity (especially now that a lot of code is written/reviewed by LLMs), so I have a package that tries to capture how that changes over time. 
+
+In `visNetwork` graph below, each arrow points from a project to one of my packages it uses: as a dependency, as the source of its code examples, to draw call-stacks as folder-trees in its documentation, or to build the code complexity report. 
+
+Drag or zoom a graph, and double click a node to open its site.
+
+```{r}
+#| label: pkg-network-setup
+#| echo: false
+edge_colors <- c(
+  dependency = "#2a9d8f", examples = "#e76f51",
+  `call trees` = "#8d99ae", `complexity report` = "#9b5de5"
+)
+group_styles <- list(
+  Book = list(shape = "box", color = "#264653"),
+  Website = list(shape = "box", color = "#6d597a"),
+  package = list(shape = "dot", color = "#2a9d8f"),
+  `app-package` = list(shape = "diamond", color = "#2a9d8f")
+)
+uses_graph <- function(nodes, uses, color, font_size = 14) {
+  edges <- as.data.frame(matrix(uses, ncol = 3, byrow = TRUE))
+  names(edges) <- c("from", "to", "use")
+  edges$title <- edges$use
+  edges$dashes <- edges$use %in% c("call trees", "complexity report")
+  edges$color <- unname(edge_colors[edges$use])
+  nodes <- data.frame(id = names(nodes), group = unname(nodes))
+  nodes$label <- nodes$id
+  nodes$title <- paste0(nodes$id, " (", nodes$group, ")")
+  nodes$url <- paste0("https://mjfrigaard.github.io/", nodes$id, "/")
+  nodes$url[nodes$id == "pyap"] <- "https://github.com/mjfrigaard/pyap"
+  nodes$font.size <- font_size
+  nodes$size <- font_size * 1.5
+  stopifnot(all(c(edges$from, edges$to) %in% nodes$id))
+  shown <- edge_colors[names(edge_colors) %in% edges$use]
+  g <- visNetwork::visNetwork(nodes, edges, width = "100%", height = "500px")
+  for (grp in intersect(names(group_styles), nodes$group)) {
+    st <- group_styles[[grp]]
+    g <- visNetwork::visGroups(
+      g,
+      groupname = grp, shape = st$shape,
+      color = if (st$shape == "box") st$color else color,
+      font = list(color = if (st$shape == "box") "white" else "#8a8a8a")
+    )
+  }
+  g |>
+    visNetwork::visEdges(arrows = "to") |>
+    visNetwork::visLegend(
+      addEdges = data.frame(
+        label = names(shown),
+        color = unname(shown),
+        dashes = names(shown) %in% c("call trees", "complexity report"),
+        font.color = "#8a8a8a",
+        font.strokeWidth = 0,
+        font.align = "top"
+      ),
+      useGroups = TRUE, width = 0.15, stepY = 80
+    ) |>
+    visNetwork::visPhysics(
+      solver = "forceAtlas2Based",
+      forceAtlas2Based = list(gravitationalConstant = -60, springLength = 110,
+        avoidOverlap = 0.5)
+    ) |>
+    visNetwork::visLayout(randomSeed = 42) |>
+    visNetwork::visOptions(highlightNearest = TRUE) |>
+    visNetwork::visEvents(
+      doubleClick = "function(p) { if (p.nodes.length) {
+        window.open(this.body.data.nodes.get(p.nodes[0]).url, '_blank'); } }"
+    )
+}
+```
+
+```{r}
+#| label: pkg-network-r
+#| echo: false
+r_nodes <- c(
+  `shiny-app-pkgs` = "Book", `fm-ggp2` = "Book",
+  sfw = "Website", `dev-fm-finance` = "Website",
+  shinypak = "package", ggzoomer = "package", ghreadme = "package",
+  gerp = "package", dopingdata = "package", ggrewindr = "package", fmutils = "package",
+  perfinr = "package", glockr = "package", stackcallr = "package",
+  sap = "app-package", movexplR6 = "app-package", stocktipr = "app-package",
+  stocktipr6 = "app-package", ttdviewer = "app-package",
+  dfdiffs = "app-package", modsquad = "app-package"
+)
+documented <- c(
+  "shinypak", "perfinr", "ggrewindr", "ggzoomer", "fmutils", "glockr",
+  "stocktipr", "stocktipr6", "ttdviewer", "dfdiffs", "modsquad", "movexplR6",
+  "gerp", "ghreadme", "dopingdata"
+)
+reported <- c(setdiff(documented, "glockr"), "stackcallr")
+r_uses <- c(
+  "shiny-app-pkgs", "sap", "examples",
+  "shiny-app-pkgs", "shinypak", "dependency",
+  "shiny-app-pkgs", "movexplR6", "examples",
+  "shiny-app-pkgs", "stackcallr", "call trees",
+  "shinypak", "sap", "dependency",
+  "sfw", "sap", "examples",
+  "fm-ggp2", "ggrewindr", "dependency",
+  "fm-ggp2", "fmutils", "dependency",
+  rbind(documented, "stackcallr", "call trees"),
+  rbind(reported, "glockr", "complexity report")
+)
+uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30)
+```
+
+### Books & Companion Packages
 
 :::{style='font-size: 1.1em;'}
 
@@ -20,18 +131,6 @@ toc: false
 
     * **shragnar**: Instructions for building a retrieval augmented generation (RAG) chatbot grounded in the book's content with [`ragnar`](https://ragnar.tidyverse.org/) and `duckdb`. [[**Repo**](https://github.com/mjfrigaard/shragnar)]
 
-* [**Shiny for Python App-Packages**](https://mjfrigaard.github.io/shiny-py-pkgs/): A book on building Shiny for Python applications as Python packages. Covers flat and src layouts, dependencies, data, documentation, testing with `pytest` (modules, system tests, and test suites), debugging, logging, GitHub Actions, Docker, and deploying to shinyapps.io and PyPI. [[**Repo**](https://github.com/mjfrigaard/shiny-py-pkgs)]
-
-    * [**pyap**](https://github.com/mjfrigaard/pyap): A collection of **P**ython Shiny **A**pp-**P**ackages with the code examples for the book. Each branch holds the app at a specific stage of development, using [`uv`](https://docs.astral.sh/uv/) for environment management and [`pytest`](https://docs.pytest.org/) for testing. [[**Repo**](https://github.com/mjfrigaard/pyap)]
-
-* [**Personal Finance: a field manual**](https://mjfrigaard.github.io/fm-finance/): A working reference for the day to day decisions that shape your financial life: budgeting, savings, borrowing, investing, taxes, insurance, and planning. Code examples use both R and Python. [[**Repo**](https://github.com/mjfrigaard/fm-finance)]
-
-    * [**dev-fm-finance**](https://mjfrigaard.github.io/dev-fm-finance/): Excel, Python, and R exercises for each chapter of the book. [[**Repo**](https://github.com/mjfrigaard/dev-fm-finance)]
-
-    * [**perfinr**](https://mjfrigaard.github.io/perfinr/): The tested, documented versions of the R functions in the book, so you can use them without copying code out of a chapter. [[**Repo**](https://github.com/mjfrigaard/perfinr)]
-
-    * [**perfinpy**](https://mjfrigaard.github.io/perfinpy/): The Python counterpart to `perfinr`. The functions keep the book's names, arguments, and defaults, so code from a chapter runs unchanged. [[**Repo**](https://github.com/mjfrigaard/perfinpy)]
-
 * [**ggplot2: field manual**](https://mjfrigaard.github.io/fm-ggp2/): A field manual for building common (and less common) graphs with `ggplot2`. Every example uses simulated data with a 90s throwback and a matching theme. [[**Repo**](https://github.com/mjfrigaard/fm-ggp2)]
 
     * [**ggrewindr**](https://mjfrigaard.github.io/ggrewindr/): A collection of late 90s `ggplot2` themes (Game Boy greens, Surge, Tamagotchi, GeoCities, and more). Each palette is sampled from a freely licensed image of its reference and checked for text contrast and color blind separation. [[**Repo**](https://github.com/mjfrigaard/ggrewindr)]
@@ -42,7 +141,7 @@ toc: false
 
 :::
 
-## R Packages
+### Packages
 
 :::{style='font-size: 1.1em;'}
 
@@ -58,17 +157,7 @@ toc: false
 
 :::
 
-## Data
-
-:::{style='font-size: 1.1em;'}
-
-* [**wikimill**](https://mjfrigaard.github.io/wikimill/): A Quarto website that scrapes Wikipedia "List of" pages and categories, then cleans and visualizes the data. It covers topics that shaped the millennial generation (recessions, wage stagnation, platforms that came and went) and Y2K era internet nostalgia (early browsers, worms, instant messengers). The scraping and cleaning code is in R and Python, side by side in tabs. [[**Repo**](https://github.com/mjfrigaard/wikimill)]
-
-* [**dopingdata**](https://mjfrigaard.github.io/dopingdata/): Contains data from the [United States Anti-Doping Agency](https://en.wikipedia.org/wiki/United_States_Anti-Doping_Agency) for exploration, modeling, and visualizations. The datasets in this package are derived from the [USADA website](https://www.usada.org/) and the [World Anti-Doping Agency (WADA) banned substances list](https://www.wada-ama.org/en/prohibited-list?q=) [[**Repo**](https://github.com/mjfrigaard/dopingdata)]
-
-:::
-
-## Shiny Apps/Packages (R)
+### Shiny App-Packages
 
 :::{style='font-size: 1.1em;'}
 
@@ -85,7 +174,69 @@ and 3) What values have been changed? [[**Repo**](https://github.com/mjfrigaard/
 
 :::
 
-## Shiny Apps/Packages (Python)
+### Testing Shiny
+
+:::{style='font-size: 1.1em;'}
+
+* [**modsquad**](https://mjfrigaard.github.io/modsquad/): Tests the modules from the [Modules chapter](https://mastering-shiny.org/scaling-modules.html) of [Mastering Shiny](https://mastering-shiny.org/) with [`testthat`](https://testthat.r-lib.org/), [`shiny::testServer()`](https://shiny.posit.co/r/reference/shiny/latest/testserver.html), and [`shinytest2`](https://rstudio.github.io/shinytest2/). Combines two earlier app-packages, `mstsap` (`testServer()` tests) and `msst2ap` (`shinytest2` tests). [[**Repo**](https://github.com/mjfrigaard/modsquad)]
+
+* [**utap**](https://mjfrigaard.github.io/utap/) **U**nit **t**esting **a**pp **p**ackage: Unit testing Shiny app-package for demonstrating `shiny` utility function unit testing with `testthat` [[**Repo**](https://github.com/mjfrigaard/utap)]
+
+* [**tsap**](https://mjfrigaard.github.io/tsap/) **t**`estServer()` **a**pp **p**ackage: Shiny app-package for demonstrating integration tests with shiny's `testServer()` function [[**Repo**](https://github.com/mjfrigaard/tsap)]
+
+* **noap**: Testing a Shiny app (not in an R package) with `testthat` [[**Repo**](https://github.com/mjfrigaard/noap)]
+
+:::
+
+### Data
+
+:::{style='font-size: 1.1em;'}
+
+* [**dopingdata**](https://mjfrigaard.github.io/dopingdata/): Contains data from the [United States Anti-Doping Agency](https://en.wikipedia.org/wiki/United_States_Anti-Doping_Agency) for exploration, modeling, and visualizations. The datasets in this package are derived from the [USADA website](https://www.usada.org/) and the [World Anti-Doping Agency (WADA) banned substances list](https://www.wada-ama.org/en/prohibited-list?q=) [[**Repo**](https://github.com/mjfrigaard/dopingdata)]
+
+:::
+
+## Python
+
+I don't do as much programming in Python, but as you can see, I have some of the same programming patterns. 
+
+```{r}
+#| label: pkg-network-py
+#| echo: false
+#| eval: true
+py_nodes <- c(
+  `shiny-py-pkgs` = "Book", `dev-fm-finance` = "Website",
+  callgrove = "package",
+  pyap = "app-package", shypermaid = "app-package",
+  `baseball-trajectory` = "app-package"
+)
+py_uses <- c(
+  "shiny-py-pkgs", "pyap", "examples",
+  "shypermaid", "callgrove", "call trees",
+  "baseball-trajectory", "callgrove", "call trees"
+)
+uses_graph(py_nodes, py_uses, color = "#e9c46a")
+```
+
+### Books & Companion Packages
+
+:::{style='font-size: 1.1em;'}
+
+* [**Shiny for Python App-Packages**](https://mjfrigaard.github.io/shiny-py-pkgs/): A book on building Shiny for Python applications as Python packages. Covers flat and src layouts, dependencies, data, documentation, testing with `pytest` (modules, system tests, and test suites), debugging, logging, GitHub Actions, Docker, and deploying to shinyapps.io and PyPI. [[**Repo**](https://github.com/mjfrigaard/shiny-py-pkgs)]
+
+    * [**pyap**](https://github.com/mjfrigaard/pyap): A collection of **P**ython Shiny **A**pp-**P**ackages with the code examples for the book. Each branch holds the app at a specific stage of development, using [`uv`](https://docs.astral.sh/uv/) for environment management and [`pytest`](https://docs.pytest.org/) for testing. [[**Repo**](https://github.com/mjfrigaard/pyap)]
+
+:::
+
+### Packages
+
+:::{style='font-size: 1.1em;'}
+
+* [**callgrove**](https://mjfrigaard.github.io/callgrove/): The Python counterpart to `stackcallr`. `call_stack()` reads a function's source and prints the tree of functions it calls, without running it. `call_tree_dir()` and `call_tree_app()` build the same tree for a Shiny for Python app, from a folder of `.py` files or a `shiny.App` object. [[**Repo**](https://github.com/mjfrigaard/callgrove)]
+
+:::
+
+### Shiny App-Packages
 
 :::{style='font-size: 1.1em;'}
 
@@ -99,16 +250,26 @@ and 3) What values have been changed? [[**Repo**](https://github.com/mjfrigaard/
 
 :::
 
-## Testing Shiny
+## R and Python
+
+### Books & Companion Packages
 
 :::{style='font-size: 1.1em;'}
 
-* [**modsquad**](https://mjfrigaard.github.io/modsquad/): Tests the modules from the [Modules chapter](https://mastering-shiny.org/scaling-modules.html) of [Mastering Shiny](https://mastering-shiny.org/) with [`testthat`](https://testthat.r-lib.org/), [`shiny::testServer()`](https://shiny.posit.co/r/reference/shiny/latest/testserver.html), and [`shinytest2`](https://rstudio.github.io/shinytest2/). Combines two earlier app-packages, `mstsap` (`testServer()` tests) and `msst2ap` (`shinytest2` tests). [[**Repo**](https://github.com/mjfrigaard/modsquad)]
+* [**Personal Finance: a field manual**](https://mjfrigaard.github.io/fm-finance/): A working reference for the day to day decisions that shape your financial life: budgeting, savings, borrowing, investing, taxes, insurance, and planning. Code examples use both R and Python. [[**Repo**](https://github.com/mjfrigaard/fm-finance)]
 
-* [**utap**](https://mjfrigaard.github.io/utap/) **U**nit **t**esting **a**pp **p**ackage: Unit testing Shiny app-package for demonstrating `shiny` utility function unit testing with `testthat` [[**Repo**](https://github.com/mjfrigaard/utap)]
+    * [**dev-fm-finance**](https://mjfrigaard.github.io/dev-fm-finance/): Excel, Python, and R exercises for each chapter of the book. [[**Repo**](https://github.com/mjfrigaard/dev-fm-finance)]
 
-* [**tsap**](https://mjfrigaard.github.io/tsap/) **t**`estServer()` **a**pp **p**ackage: Shiny app-package for demonstrating integration tests with shiny's `testServer()` function [[**Repo**](https://github.com/mjfrigaard/tsap)]
+    * [**perfinr**](https://mjfrigaard.github.io/perfinr/): The tested, documented versions of the R functions in the book, so you can use them without copying code out of a chapter. [[**Repo**](https://github.com/mjfrigaard/perfinr)]
 
-* **noap**: Testing a Shiny app (not in an R package) with `testthat` [[**Repo**](https://github.com/mjfrigaard/noap)]
+    * [**perfinpy**](https://mjfrigaard.github.io/perfinpy/): The Python counterpart to `perfinr`. The functions keep the book's names, arguments, and defaults, so code from a chapter runs unchanged. [[**Repo**](https://github.com/mjfrigaard/perfinpy)]
+
+:::
+
+### Data
+
+:::{style='font-size: 1.1em;'}
+
+* [**wikimill**](https://mjfrigaard.github.io/wikimill/): A Quarto website that scrapes Wikipedia "List of" pages and categories, then cleans and visualizes the data. It covers topics that shaped the millennial generation (recessions, wage stagnation, platforms that came and went) and Y2K era internet nostalgia (early browsers, worms, instant messengers). The scraping and cleaning code is in R and Python, side by side in tabs. [[**Repo**](https://github.com/mjfrigaard/wikimill)]
 
 :::
