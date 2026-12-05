@@ -31,7 +31,8 @@ group_styles <- list(
   package = list(shape = "dot", color = "#2a9d8f"),
   `app-package` = list(shape = "diamond", color = "#2a9d8f")
 )
-uses_graph <- function(nodes, uses, color, font_size = 14) {
+uses_graph <- function(nodes, uses, color, font_size = 14,
+                       node_size = font_size * 1.5) {
   edges <- as.data.frame(matrix(uses, ncol = 3, byrow = TRUE))
   names(edges) <- c("from", "to", "use")
   edges$title <- edges$use
@@ -43,7 +44,7 @@ uses_graph <- function(nodes, uses, color, font_size = 14) {
   nodes$url <- paste0("https://mjfrigaard.github.io/", nodes$id, "/")
   nodes$url[nodes$id == "pyap"] <- "https://github.com/mjfrigaard/pyap"
   nodes$font.size <- font_size
-  nodes$size <- font_size * 1.5
+  nodes$size <- node_size
   stopifnot(all(c(edges$from, edges$to) %in% nodes$id))
   shown <- edge_colors[names(edge_colors) %in% edges$use]
   g <- visNetwork::visNetwork(nodes, edges, width = "100%", height = "500px")
@@ -76,7 +77,14 @@ uses_graph <- function(nodes, uses, color, font_size = 14) {
     ) |>
     visNetwork::visLayout(randomSeed = 42) |>
     visNetwork::visOptions(highlightNearest = TRUE) |>
+    visNetwork::visInteraction(tooltipStyle = paste0(
+      "position: fixed; visibility: hidden; padding: 5px; white-space: nowrap;",
+      "font-family: 'Geist Mono', monospace; font-size: 14px;",
+      "color: #e4e4e7; background-color: #11151f;",
+      "border: 1px solid #6b7280; border-radius: 3px;"
+    )) |>
     visNetwork::visEvents(
+      stabilizationIterationsDone = "function() { this.setOptions({physics: false}); }",
       doubleClick = "function(p) { if (p.nodes.length) {
         window.open(this.body.data.nodes.get(p.nodes[0]).url, '_blank'); } }"
     )
@@ -111,10 +119,12 @@ r_uses <- c(
   "sfw", "sap", "examples",
   "fm-ggp2", "ggrewindr", "dependency",
   "fm-ggp2", "fmutils", "dependency",
+  "dev-fm-finance", "perfinr", "dependency",
   rbind(documented, "stackcallr", "call trees"),
   rbind(reported, "glockr", "complexity report")
 )
-uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30)
+uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30,
+  node_size = 20)
 ```
 
 ### Books & Companion Packages
@@ -206,14 +216,18 @@ I don't do as much programming in Python, but as you can see, I have some of the
 #| eval: true
 py_nodes <- c(
   `shiny-py-pkgs` = "Book", `dev-fm-finance` = "Website",
-  callgrove = "package",
+  callgrove = "package", perfinpy = "package",
   pyap = "app-package", shypermaid = "app-package",
-  `baseball-trajectory` = "app-package"
+  `baseball-trajectory` = "app-package", `daily-dose` = "app-package",
+  nostalgia_index = "app-package"
 )
 py_uses <- c(
   "shiny-py-pkgs", "pyap", "examples",
+  "dev-fm-finance", "perfinpy", "dependency",
   "shypermaid", "callgrove", "call trees",
-  "baseball-trajectory", "callgrove", "call trees"
+  "baseball-trajectory", "callgrove", "call trees",
+  "daily-dose", "callgrove", "call trees",
+  "nostalgia_index", "callgrove", "call trees"
 )
 uses_graph(py_nodes, py_uses, color = "#e9c46a")
 ```
@@ -240,7 +254,7 @@ uses_graph(py_nodes, py_uses, color = "#e9c46a")
 
 :::{style='font-size: 1.1em;'}
 
-* [**shypermaid**](https://mjfrigaard.github.io/shypermaid/): Shiny for Python (Core) app-package that renders Mermaid diagrams. Write Mermaid code in the editor and the diagram updates on the canvas. Includes theme, look, layout, and direction menus, pan and zoom, and SVG or PNG download. [[**Repo**](https://github.com/mjfrigaard/shypermaid)]
+* [**shypermaid**](https://mjfrigaard.github.io/shypermaid/): Shiny for Python (Core) app-package that renders [Mermaid](https://mermaid.ai/open-source/intro/getting-started.html) diagrams. Write Mermaid code in the editor and the diagram updates on the canvas. Includes theme, look, layout, and direction menus, pan and zoom, and SVG or PNG download. This is also built as a downloadable `.deb`, `.dmg`, and `.exe` with [`shinyelectron`](https://r-pkg.thecoatlessprofessor.com/shinyelectron/) [[**Repo**](https://github.com/mjfrigaard/shypermaid)]
 
 * [**nostalgia_index**](https://mjfrigaard.github.io/nostalgia_index/): Python package and Shiny for Python app that measures which childhood toys, games, and athletes people are still looking up on Wikipedia. Pageviews from the Wikimedia REST API are normalized by total Wikipedia traffic, smoothed with a rolling median, and scaled so each article's first 12 months equal 100. Includes a `nostalgia` command line interface (`nostalgia fetch` and `nostalgia run`). [[**Repo**](https://github.com/mjfrigaard/nostalgia_index)]
 
