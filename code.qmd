@@ -8,13 +8,13 @@ toc: false
 
 ## R
 
-Below are some projects/packages/apps I've built in R. All of these are public and free to use. 
+Below are some projects, packages, and apps I've built in R. All of these are public and free to use. 
 
 ### How my projects fit together
 
-I mostly build R packages for Shiny applications and data visualizations. Because I spend of a lot of time debugging, I also built a package for pretty call-tacks. I'm also very curious about code complexity (especially now that a lot of code is written/reviewed by LLMs), so I have a package that tries to capture how that changes over time. 
+I mostly build R packages for Shiny applications and data visualizations. Because I spend a lot of time debugging, I also built a package for pretty call stacks. I'm curious about code complexity, especially now that LLMs write and review so much code. One of my packages tracks how complexity changes over time. 
 
-In `visNetwork` graph below, each arrow points from a project to one of my packages it uses: as a dependency, as the source of its code examples, to draw call-stacks as folder-trees in its documentation, or to build the code complexity report. 
+In the `visNetwork` graph below, each arrow points from a project to a package it uses. A project uses a package in one of four ways: as a dependency, as a source of code examples, to draw call trees in its documentation, or to build the complexity report. 
 
 Drag or zoom a graph, and double click a node to open its site.
 
@@ -157,13 +157,13 @@ uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30,
 
 * [**ggzoomer**](https://mjfrigaard.github.io/ggzoomer/): A set of `ggplot2` themes named after Gen Z aesthetics, trends, and objects (air fryers, boba, axolotls, capybaras, and more). Each palette is checked for contrast and color vision deficiency. [[**Repo**](https://github.com/mjfrigaard/ggzoomer)]
 
-* [**stackcallr**](https://mjfrigaard.github.io/stackcallr/): This package contains a few static-analysis utilities for Shiny applications and R packages. The primary function, `call_stack()`, parses functions and prints a plain-text call tree showing how functions relate to one another — with no need to run the app. I've found this helps when writing documentation or submitting issues. [[**Repo**](https://github.com/mjfrigaard/stackcallr)]
+* [**stackcallr**](https://mjfrigaard.github.io/stackcallr/): This package contains a few static-analysis utilities for Shiny applications and R packages. The primary function, `call_stack()`, parses functions and prints a plain-text call tree showing how functions relate to one another, without running the app. I've found this helps when writing documentation or submitting issues. [[**Repo**](https://github.com/mjfrigaard/stackcallr)]
 
-* [**glockr**](https://mjfrigaard.github.io/glockr/): R package wrapper for [`scc`](https://github.com/boyter/scc) (Sloc, Cloc and Code) for counting blank lines, comment lines, and physical lines of source code. Written in pure Go [[**Repo**](https://github.com/mjfrigaard/glockr)]
+* [**glockr**](https://mjfrigaard.github.io/glockr/): R package wrapper for [`scc`](https://github.com/boyter/scc) (Sloc, Cloc and Code) for counting blank lines, comment lines, and physical lines of source code. `scc` is written in Go. [[**Repo**](https://github.com/mjfrigaard/glockr)]
 
-* [**ghreadme**](https://mjfrigaard.github.io/ghreadme/): Create a GitHub README.md file using R [[**Repo**](https://github.com/mjfrigaard/ghreadme)]
+* [**ghreadme**](https://mjfrigaard.github.io/ghreadme/): Create a GitHub README.md file using R. [[**Repo**](https://github.com/mjfrigaard/ghreadme)]
 
-* [**gerp**](https://mjfrigaard.github.io/gerp/): A teaching package for 'Good Enough R Practices', based on the excellent paper [Good Enough Practices in Scientific Computing](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1005510). Includes functions for project setup, file/folder naming, and literate programming. [[**Repo**](https://github.com/mjfrigaard/gerp)]
+* [**gerp**](https://mjfrigaard.github.io/gerp/): A teaching package for 'Good Enough R Practices', based on the paper [Good Enough Practices in Scientific Computing](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1005510). Includes functions for project setup, file/folder naming, and literate programming. [[**Repo**](https://github.com/mjfrigaard/gerp)]
 
 :::
 
@@ -173,14 +173,13 @@ uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30,
 
 * [**movexplR6**](https://mjfrigaard.github.io/movexplR6/): Shiny app-package demonstrating [`R6` objects](https://r6.r-lib.org/index.html) in a Shiny app-package. [[**Repo**](https://github.com/mjfrigaard/movexplR6)]
 
-* [**stocktipr**](https://mjfrigaard.github.io/stocktipr/): Shiny app-package for demonstrating tool-tip/hover info options [[**Repo**](https://github.com/mjfrigaard/stocktipr)]
+* [**stocktipr**](https://mjfrigaard.github.io/stocktipr/): Shiny app-package for demonstrating tooltip/hover info options. [[**Repo**](https://github.com/mjfrigaard/stocktipr)]
 
-* [**stocktipr6**](https://mjfrigaard.github.io/stocktipr6/): Similar to `stocktipr`, but this Shiny app-package uses `R6` objects to demonstrate various tool-tip/hover info options [[**Repo**](https://github.com/mjfrigaard/stocktipr6)]
+* [**stocktipr6**](https://mjfrigaard.github.io/stocktipr6/): Similar to `stocktipr`, but this Shiny app-package uses `R6` objects to demonstrate tooltip/hover info options. [[**Repo**](https://github.com/mjfrigaard/stocktipr6)]
 
-* [**ttdviewer**](https://mjfrigaard.github.io/ttdviewer/): Shiny app-package with downloadable [#TidyTuesday](https://github.com/rfordatascience/tidytuesday) dataset and reports [[**Repo**](https://github.com/mjfrigaard/ttdviewer)]
+* [**ttdviewer**](https://mjfrigaard.github.io/ttdviewer/): Shiny app-package with downloadable [#TidyTuesday](https://github.com/rfordatascience/tidytuesday) dataset and reports. [[**Repo**](https://github.com/mjfrigaard/ttdviewer)]
 
-* [**dfdiffs**](https://mjfrigaard.github.io/dfdiffs/): R package/Shiny app that implements SAS `proc compare`. Compares two datasets and tells you 1) what rows are here now that weren’t here before? 2) What rows were here before that aren’t here now?
-and 3) What values have been changed? [[**Repo**](https://github.com/mjfrigaard/dfdiffs)]
+* [**dfdiffs**](https://mjfrigaard.github.io/dfdiffs/): R package/Shiny app that implements SAS `proc compare`. Compares two datasets and answers three questions: 1) What rows are here now that weren't here before? 2) What rows were here before that aren't here now? 3) What values have changed? [[**Repo**](https://github.com/mjfrigaard/dfdiffs)]
 
 :::
 
@@ -190,11 +189,11 @@ and 3) What values have been changed? [[**Repo**](https://github.com/mjfrigaard/
 
 * [**modsquad**](https://mjfrigaard.github.io/modsquad/): Tests the modules from the [Modules chapter](https://mastering-shiny.org/scaling-modules.html) of [Mastering Shiny](https://mastering-shiny.org/) with [`testthat`](https://testthat.r-lib.org/), [`shiny::testServer()`](https://shiny.posit.co/r/reference/shiny/latest/testserver.html), and [`shinytest2`](https://rstudio.github.io/shinytest2/). Combines two earlier app-packages, `mstsap` (`testServer()` tests) and `msst2ap` (`shinytest2` tests). [[**Repo**](https://github.com/mjfrigaard/modsquad)]
 
-* [**utap**](https://mjfrigaard.github.io/utap/) **U**nit **t**esting **a**pp **p**ackage: Unit testing Shiny app-package for demonstrating `shiny` utility function unit testing with `testthat` [[**Repo**](https://github.com/mjfrigaard/utap)]
+* [**utap**](https://mjfrigaard.github.io/utap/) **U**nit **t**esting **a**pp **p**ackage: Unit testing Shiny app-package for demonstrating `shiny` utility function unit testing with `testthat`. [[**Repo**](https://github.com/mjfrigaard/utap)]
 
-* [**tsap**](https://mjfrigaard.github.io/tsap/) **t**`estServer()` **a**pp **p**ackage: Shiny app-package for demonstrating integration tests with shiny's `testServer()` function [[**Repo**](https://github.com/mjfrigaard/tsap)]
+* [**tsap**](https://mjfrigaard.github.io/tsap/) **t**`estServer()` **a**pp **p**ackage: Shiny app-package for demonstrating integration tests with Shiny's `testServer()` function. [[**Repo**](https://github.com/mjfrigaard/tsap)]
 
-* **noap**: Testing a Shiny app (not in an R package) with `testthat` [[**Repo**](https://github.com/mjfrigaard/noap)]
+* **noap**: Testing a Shiny app (not in an R package) with `testthat`. [[**Repo**](https://github.com/mjfrigaard/noap)]
 
 :::
 
@@ -208,7 +207,7 @@ and 3) What values have been changed? [[**Repo**](https://github.com/mjfrigaard/
 
 ## Python
 
-I don't do as much programming in Python, but as you can see, I have some of the same programming patterns. 
+I write less Python, but my Python projects follow the same patterns. 
 
 ```{r}
 #| label: pkg-network-py
@@ -260,7 +259,7 @@ uses_graph(py_nodes, py_uses, color = "#e9c46a")
 
 * [**daily-dose**](https://mjfrigaard.github.io/daily-dose/): Shiny for Python app for browsing my personal workout log (2020 to 2024), converted from its original R Markdown site. Pick a random workout from the whole history, or see every workout logged on today's date across all years. [[**Repo**](https://github.com/mjfrigaard/daily-dose)]
 
-* [**baseball-trajectory**](https://mjfrigaard.github.io/baseball-trajectory/): Shiny for Python app-package for visualizing a baseball player's career arc on a single metric (OPS, OBP, SLG, AVG, HR, or ISO for batters; ERA, WHIP, K/9, BB/9, or HR/9 for pitchers). Per-season stats come from the MLB Stats API, and the app fits a weighted quadratic aging curve with a 95% confidence band and a marked peak age. [[**Repo**](https://github.com/mjfrigaard/baseball-trajectory)]
+* [**baseball-trajectory**](https://mjfrigaard.github.io/baseball-trajectory/): Shiny for Python app-package that plots a baseball player's career arc on one metric. Batters use OPS, OBP, SLG, AVG, HR, or ISO; pitchers use ERA, WHIP, K/9, BB/9, or HR/9. Per-season stats come from the MLB Stats API. The app fits a weighted quadratic aging curve with a 95% confidence band and a marked peak age. [[**Repo**](https://github.com/mjfrigaard/baseball-trajectory)]
 
 :::
 
