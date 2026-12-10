@@ -102,12 +102,12 @@ r_nodes <- c(
   perfinr = "package", glockr = "package", stackcallr = "package",
   sap = "app-package", movexplR6 = "app-package", stocktipr = "app-package",
   stocktipr6 = "app-package", ttdviewer = "app-package",
-  dfdiffs = "app-package", modsquad = "app-package"
+  dfdiffs = "app-package", modsquad = "app-package", rebar = "app-package"
 )
 documented <- c(
   "shinypak", "perfinr", "ggrewindr", "ggzoomer", "fmutils", "glockr",
   "stocktipr", "stocktipr6", "ttdviewer", "dfdiffs", "modsquad", "movexplR6",
-  "gerp", "ghreadme", "dopingdata"
+  "gerp", "ghreadme", "dopingdata", "rebar"
 )
 reported <- c(setdiff(documented, "glockr"), "stackcallr")
 r_uses <- c(
@@ -178,6 +178,8 @@ uses_graph(r_nodes, r_uses, color = "#2a9d8f", font_size = 30,
 * [**stocktipr6**](https://mjfrigaard.github.io/stocktipr6/): Similar to `stocktipr`, but this Shiny app-package uses `R6` objects to demonstrate tooltip/hover info options. [[**Repo**](https://github.com/mjfrigaard/stocktipr6)]
 
 * [**ttdviewer**](https://mjfrigaard.github.io/ttdviewer/): Shiny app-package with downloadable [#TidyTuesday](https://github.com/rfordatascience/tidytuesday) dataset and reports. [[**Repo**](https://github.com/mjfrigaard/ttdviewer)]
+
+* [**rebar**](https://mjfrigaard.github.io/rebar/): Shiny app-package that lists the Linux system requirements for R packages. Pick a distribution (Ubuntu, RHEL, Rocky, or CentOS) and give a repository URL or a list of packages; the app uses [`pak`](https://pak.r-lib.org/) to print the pre-install, install, and post-install commands. [[**Repo**](https://github.com/mjfrigaard/rebar)]
 
 * [**dfdiffs**](https://mjfrigaard.github.io/dfdiffs/): R package/Shiny app that implements SAS `proc compare`. Compares two datasets and answers three questions: 1) What rows are here now that weren't here before? 2) What rows were here before that aren't here now? 3) What values have changed? [[**Repo**](https://github.com/mjfrigaard/dfdiffs)]
 
