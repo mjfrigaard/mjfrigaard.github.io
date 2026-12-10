@@ -220,7 +220,7 @@ py_nodes <- c(
   callgrove = "package", perfinpy = "package",
   pyap = "app-package", shypermaid = "app-package",
   `baseball-trajectory` = "app-package", `daily-dose` = "app-package",
-  nostalgia_index = "app-package"
+  `nostalgia-index` = "app-package"
 )
 py_uses <- c(
   "shiny-py-pkgs", "pyap", "examples",
@@ -228,7 +228,7 @@ py_uses <- c(
   "shypermaid", "callgrove", "call trees",
   "baseball-trajectory", "callgrove", "call trees",
   "daily-dose", "callgrove", "call trees",
-  "nostalgia_index", "callgrove", "call trees"
+  "nostalgia-index", "callgrove", "call trees"
 )
 uses_graph(py_nodes, py_uses, color = "#e9c46a")
 ```
@@ -257,7 +257,7 @@ uses_graph(py_nodes, py_uses, color = "#e9c46a")
 
 * [**shypermaid**](https://mjfrigaard.github.io/shypermaid/): Shiny for Python (Core) app-package that renders [Mermaid](https://mermaid.ai/open-source/intro/getting-started.html) diagrams. Write Mermaid code in the editor and the diagram updates on the canvas. Includes theme, look, layout, and direction menus, pan and zoom, and SVG or PNG download. This is also built as a downloadable `.deb`, `.dmg`, and `.exe` with [`shinyelectron`](https://r-pkg.thecoatlessprofessor.com/shinyelectron/) [[**Repo**](https://github.com/mjfrigaard/shypermaid)]
 
-* [**nostalgia_index**](https://mjfrigaard.github.io/nostalgia_index/): Python package and Shiny for Python app that measures which childhood toys, games, and athletes people are still looking up on Wikipedia. Pageviews from the Wikimedia REST API are normalized by total Wikipedia traffic, smoothed with a rolling median, and scaled so each article's first 12 months equal 100. Includes a `nostalgia` command line interface (`nostalgia fetch` and `nostalgia run`). [[**Repo**](https://github.com/mjfrigaard/nostalgia_index)]
+* [**nostalgia-index**](https://mjfrigaard.github.io/nostalgia-index/): Python package and Shiny for Python app that measures which childhood toys, games, and athletes people are still looking up on Wikipedia. Pageviews from the Wikimedia REST API are normalized by total Wikipedia traffic, smoothed with a rolling median, and scaled so each article's first 12 months equal 100. Includes a `nostalgia` command line interface (`nostalgia fetch` and `nostalgia run`). [[**Repo**](https://github.com/mjfrigaard/nostalgia-index)]
 
 * [**daily-dose**](https://mjfrigaard.github.io/daily-dose/): Shiny for Python app for browsing my personal workout log (2020 to 2024), converted from its original R Markdown site. Pick a random workout from the whole history, or see every workout logged on today's date across all years. [[**Repo**](https://github.com/mjfrigaard/daily-dose)]
 
