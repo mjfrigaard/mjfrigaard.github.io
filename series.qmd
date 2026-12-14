@@ -1,6 +1,14 @@
 ---
 title: "Series"
 listing:
+  - id: go-pkgs
+    contents: series/go-pkgs
+    type: table
+    sort: "date asc"
+    sort-ui: false
+    filter-ui: false
+    fields: [title, subtitle]
+    table-striped: true
   - id: testing
     contents: series/testing
     type: table
@@ -23,6 +31,18 @@ title-block-banner: false
 execute:
     freeze: auto
 ---
+
+## Go packages, modules, and libraries
+
+These posts follow the development of [`dsctl`](https://mjfrigaard.github.io/dsctl/), a Go command line tool that reports on data science servers without root. Each post compares how Go handles a task with how R packages and Bash scripts handle it.
+
+1. Packages, modules, and libraries: how Go organizes code, compared with R packages and sourced Bash files.
+2. From script to command: porting `posit-host` to `dsctl host`, with a `cmd/` entry point and subcommands.
+3. Testing: an `Env` interface, fake hosts, and golden files, compared with `testthat` snapshots.
+4. Building and documenting: a static binary, `go doc`, and a reference site, compared with `roxygen2` and `pkgdown`.
+
+::: {#go-pkgs}
+:::
 
 ## Testing shiny apps
 
