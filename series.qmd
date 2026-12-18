@@ -37,9 +37,10 @@ execute:
 These posts follow the development of [`dsctl`](https://mjfrigaard.github.io/dsctl/), a Go command line tool that reports on data science servers without root. Each post compares how Go handles a task with how R packages and Bash scripts handle it.
 
 1. Packages, modules, and libraries: how Go organizes code, compared with R packages and sourced Bash files.
-2. From script to command: porting `posit-host` to `dsctl host`, with a `cmd/` entry point and subcommands.
-3. Testing: an `Env` interface, fake hosts, and golden files, compared with `testthat` snapshots.
-4. Building and documenting: a static binary, `go doc`, and a reference site, compared with `roxygen2` and `pkgdown`.
+2. A small script to port: converting `mini-host` from Bash to a Go module and running both versions on RHEL.
+3. From script to command: porting `posit-host` to `dsctl host`, with a `cmd/` entry point and subcommands.
+4. Testing: an `Env` interface, fake hosts, and golden files, compared with `testthat` snapshots.
+5. Building and documenting: a static binary, `go doc`, and a reference site, compared with `roxygen2` and `pkgdown`.
 
 ::: {#go-pkgs}
 :::
