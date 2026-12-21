@@ -1,10 +1,10 @@
 ---
-title: "A Small Script to Port"
-subtitle: "Part 2 (`go-pkgs` series): porting a Bash script to a Go module, compared with the original"
+title: "Porting a Small Script to Go"
+subtitle: "Part 2 (`go-pkgs` series): convert a Bash script to a Go module, then compare with the original"
 author: "Martin Frigaard"
-date: "2026-12-17"
+date: "2026-12-20"
 categories: [Go, R, Bash]
-draft: true
+draft: false
 toc: true
 toc-depth: 3
 toc-title: 'Contents'
@@ -28,44 +28,44 @@ execute:
 source("../../_common.R")
 ```
 
-<br>
-
-[Part 1](../p1-pkgs-modules-libs/index.qmd) set up Go in VS Code and sorted out what *package*, *module*, and *library* mean in R, Python, Bash, and Go. Now it's time to put those terms to work. We'll port a small Bash script to a Go module, then run both versions on a RHEL server.
-
-## Meet `mini-host`
-
-Comparing vocabularies only goes so far, so I wanted a real script to port. The `posit-*` scripts are too long to show in one post. Instead, I wrote `mini-host`: a cut down `posit-host` that prints the OS, kernel, CPUs, and memory, and defers one check that needs root. Like the real scripts, it sources a helper file.
-
-The project below holds the Bash script and its Go version, `minihost`. The rest of this post uses it for every Go example:
-
-```{verbatim}
-minihost/
-├── bash
-│   ├── mini-host
-│   └── mini-lib.sh
-├── cmd
-│   └── minihost
-│       └── main.go
-├── go.mod
-├── internal
-│   ├── report
-│   │   └── report.go
-│   └── system
-│       ├── system.go
-│       └── system_test.go
-└── README.md
+```{r}
+#| label: co_box_rev
+#| echo: false
+#| eval: false
+#| results: asis
+co_box(
+  color = "r",
+  header = "Warning",
+  contents = "This post is current being revised. Thank you for your patience.",
+  fold = FALSE
+)
 ```
 
-`mini-lib.sh` holds four of the helpers from `posit-lib.sh` (`header`, `item`, `defer`, and `print_deferred`) and the global `DEFERRED` array. The script sources it and calls them in `main`:
+<br>
+
+[Part 1](../p1-pkgs-modules-libs/index.qmd) covered setting up Go in VS Code and sorting out some basic concepts and terminology differences between Go, R, Python and Bash. Next, I converted one of the Posit service management Bash scripts to a Go module and compared the two versions on my laptop. Here's how that went, and what I learned along the way.
+
+## Mini scripts
+
+After setting up VS Code and reading a lot of [Go documentation](https://go.dev/doc/), I decided to test my idea with a distilled version of the `posit-host` script. I wrote `mini-host`, which only prints the OS, kernel, CPUs, and memory, and defers one check that needs root.
 
 ```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
+#| eval: false 
+#| code-fold: true
+#| code-summary: 'Expand to see the mini-host script'
+#!/bin/bash
+#
+# mini-host: report on the server's OS, CPUs, and memory, without root.
+#
+# Usage: mini-host
+
+# report scripts keep going when one check fails, so -e is not set
+set -uo pipefail
+
 # shellcheck source=mini-lib.sh
 . "$(dirname "$(readlink -f "$0")")/mini-lib.sh" || exit 1
 
-# Print the OS name from /etc/os-release.
+# print the OS name from /etc/os-release.
 os_name() {
   (
     # shellcheck source=/dev/null
@@ -88,25 +88,95 @@ main() {
 }
 
 main "$@"
+
 ```
 
-The script calls four programs (`uname`, `nproc`, `free`, and `awk`) and needs `mini-lib.sh` in the same folder.
+I wanted `mini-host` to behave like the real scripts, so it also sources a `mini-lib.sh` helper file.
+
+```{bash}
+#| eval: false 
+#| code-fold: true
+#| code-summary: 'Expand to see the mini-lib.sh script'
+# shellcheck shell=bash
+# mini-lib.sh: helpers shared by the mini-* scripts.
+#
+# Source this file; do not run it.
+
+readonly ROOT_ADMIN="${POSIT_ROOT_ADMIN:-your sudo administrator}"
+DEFERRED=()
+
+# print a section heading.
+header() {
+  printf '\n== %s ==\n' "$1"
+}
+
+# print one labeled value.
+item() {
+  printf '  %-30s %s\n' "$1:" "$2"
+}
+
+# record a root only check for the closing section.
+defer() {
+  DEFERRED+=("# $1"$'\n'"$2")
+  item "$1" "needs root (see the end of this report)"
+}
+
+# print the deferred commands, if any.
+print_deferred() {
+  (( ${#DEFERRED[@]} == 0 )) && return 0
+  header "Commands for ${ROOT_ADMIN}"
+  echo "  These checks need root. Ask ${ROOT_ADMIN} to run them."
+  echo
+  printf '%s\n\n' "${DEFERRED[@]}"
+}
+
+```
+
+ `mini-lib.sh` holds four of the helpers from `posit-lib.sh` (`header()`, `item()`, `defer()`, and `print_deferred()`) and the global `DEFERRED` array. The script sources it and calls them in `main()`.
+
+The script calls four programs for its checks (`uname`, `nproc`, `free`, and `awk`) and needs `mini-lib.sh` in the same folder.
+
+## The `minihost` project
+
+The `minihost` project below holds the two Bash scripts above and their Go versions. The rest of this post uses this structure for every Go example:
+
+```{verbatim}
+minihost/
+├── bash
+│   ├── mini-host
+│   └── mini-lib.sh
+├── cmd
+│   └── minihost
+│       └── main.go
+├── go.mod
+├── internal
+│   ├── report
+│   │   └── report.go
+│   └── system
+│       ├── system.go
+│       └── system_test.go
+└── README.md
+```
 
 ## `minihost` as a Go module
 
+As we covered in [Part 1](../p1-pkgs-modules-libs/index.qmd), a Go module is the project we're going to version and download, and `go.mod` describes it.
+
 ### Modules and `go.mod`
 
-The root of `minihost` holds its `go.mod` file. Here is the whole of it:
+The root of `minihost` holds its `go.mod` file. Here is the entire thing:
 
 ```{verbatim}
 module example.com/minihost
 
-go 1.22
+go 1.27.5
 ```
 
-The first line is the module path. It plays the part of the `Package:` field in `DESCRIPTION`, but it's also the prefix of every import path in the module.
+The first line is the module path and the prefix of every import path in the module.[^1]
 
-A published module uses its repository's address (such as `github.com/user/project`). `example.com` is reserved for examples, so it's safe for a module that will never be published. The second line sets the Go version. There are no `require` lines, because `minihost` uses only the standard library.
+[^1]: This is like the `Package:` field in R package `DESCRIPTION` files.
+
+A published module uses its repository's address (such as `github.com/user/project`). `example.com` is reserved for examples, so it's safe for a module that will never be published. The second line sets the minimum Go version. There are no `require` lines, because `minihost` uses only the standard library.
 
 We can confirm that with `go list`. The `-m all` flag lists every module in the build:
 
@@ -123,11 +193,26 @@ example.com/minihost
 ```
 :::
 
-One module, no dependencies. An R package with no `Imports:` field would be rare; in Go it's common, because the standard library covers flags, JSON, running programs, HTTP, and TLS. `minihost` has no `go.sum`, because it downloads nothing.
+So `minihost` is one module with no dependencies. In Go that's common, because the standard library covers flags, JSON, running programs, HTTP, and TLS. `minihost` has no `go.sum`, because it downloads nothing.
 
-### The packages in `minihost`
+```{r}
+#| label: co_box_compare_imports
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+An R package with no `Imports:` field would be rare. In Go, a module with no `require` lines is common.')
+```
 
-Without the `-m` flag, `go list` lists packages instead of modules:
+## Packages in `minihost`
+
+We can also list the packages in `minihost` with `go list` (without the `-m` flag).
 
 ```{bash}
 #| eval: false
@@ -144,15 +229,271 @@ example.com/minihost/internal/system
 ```
 :::
 
-Each line is a folder, and each folder is one package (see [Go packages](../p1-pkgs-modules-libs/index.qmd#go-packages) in part 1). All three start with `example.com/minihost` because they belong to one module (see [Go modules](../p1-pkgs-modules-libs/index.qmd#go-modules) in part 1). `cmd/minihost` is `package main`. A package named `main` builds a command, and any other package is code for other packages to import. The table below maps them back to the script:
+Recall that a Go package is one folder of code (see [Go packages](../p1-pkgs-modules-libs/index.qmd#go-packages) in part 1). Each line in the output above is a folder, and each folder is one package. All three start with `example.com/minihost` because they belong to one [module](../p1-pkgs-modules-libs/index.qmd#go-modules).
 
-| Go package | Does | Bash counterpart |
-|------------------------|------------------------|------------------------|
-| `cmd/minihost` | Runs the checks in order | `main` in `mini-host` |
-| `internal/report` | Prints headings, items, and deferred commands | `mini-lib.sh` |
-| `internal/system` | Reads the OS name and memory from file text | `os_name`, and `free` piped into `awk` |
+## `cmd/minihost`
 
-The diagram below shows which package imports which (from `go list -f '{{.Imports}}'`).
+`cmd/minihost` is `package main`, so it builds a command. Any package not named `main` is code for other packages to import.
+
+
+```{verbatim}
+cmd/
+└── minihost
+    └── main.go
+```
+
+<details>
+  <summary>Expand to view `cmd/minihost/main.go`</summary>
+
+```{.go filename="main.go"}
+// Command minihost is the Go version of the mini-host Bash script.
+package main // <1>
+
+import (
+    "os"
+    "runtime"
+    "strconv"
+    "strings"
+
+    "example.com/minihost/internal/report" // <2>
+    "example.com/minihost/internal/system" // <2>
+)
+
+func main() { // <3>
+    r := report.New(os.Stdout) // <4>
+
+    r.Header("System")
+    r.Item("OS", system.OSName(read("/etc/os-release"))) // <5>
+    r.Item("Kernel", strings.TrimSpace(read("/proc/sys/kernel/osrelease")))
+    r.Item("CPUs", strconv.Itoa(runtime.NumCPU()))
+    r.Item("Memory", system.Memory(read("/proc/meminfo"))) // <5>
+
+    r.Header("Listening TCP ports")
+    r.Defer("Process owning each port", "sudo ss -ltnp") // <6>
+
+    r.PrintDeferred() // <7>
+}
+
+// read returns the contents of path, or "" if it cannot be read.
+func read(path string) string { // <8>
+    b, err := os.ReadFile(path)
+    if err != nil {
+        return ""
+    }
+    return string(b)
+}
+```
+1.  A package named `main` builds a command.
+2.  The two `internal` packages, imported by their full import path (the module path plus the folder).
+3.  `main()` is where the program starts.
+4.  `report.New()` makes a report that prints to the terminal (`os.Stdout`).
+5.  The `system` package turns the file text into the OS name and memory.
+6.  The port check needs root, so `Defer()` notes it and saves the command for later.
+7.  `PrintDeferred()` prints the saved root commands at the end of the report.
+8.  `read()` starts with a lowercase letter, so only code in `package main` can call it.
+
+</details>
+
+
+### Go syntax deep dive
+
+Let's start at the top of `main.go`. The `import` block lists the packages the file uses:
+
+```{.go filename="imports from cmd/minihost/main.go"}
+import (
+    "os"
+    "runtime"
+    "strconv"
+    "strings"
+)
+```
+
+All four come from [Go's standard library](https://pkg.go.dev/std), so none of them needs a line in `go.mod`. Go refuses to compile a file that imports a package it never uses ([`import` declarations](https://go.dev/ref/spec#Import_declarations)).
+
+```{r}
+#| label: co_box_compare_import
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+The `import` block works like `import os` in Python, or `library()` calls at the top of an R script.')
+```
+
+The first line of `main()` makes the report:
+
+```{.go filename="main from cmd/minihost/main.go"}
+func main() {
+    r := report.New(os.Stdout)
+
+}
+```
+
+The `:=` operator declares a new variable (`r`) and gives it a value in one step. Go works out the type from the right side, so we don't write it.
+
+* `report`: the `internal/report` package from this module (more on this in the [Imports](#imports) section below).
+* `New`: a function from `report` (see [`internal/report`](#internal-report)).
+* `os`: a Go [standard library package](https://pkg.go.dev/os) for working with the operating system: files, environment variables, and the standard streams.
+* `Stdout`: an [`*os.File` for standard output](https://pkg.go.dev/os#Stdout), the terminal.
+
+#### Calling functions
+
+The rest of `main()` calls methods on `r`:
+
+```{.go filename="main from cmd/minihost/main.go"}
+func main() {
+
+    r.Header("System")
+    r.Item("OS", system.OSName(...))
+    r.Item("Kernel", strings.TrimSpace(...))
+    r.Item("CPUs", strconv.Itoa(...))
+    r.Item("Memory", system.Memory(...))
+}
+```
+
+`Item()` isn't part of Go; we define it in `internal/report/report.go`. Each call passed to [`Item()`](https://go.dev/ref/spec#Method_declarations) keeps the package name in front: `system.OSName()`, `strings.TrimSpace()`. 
+
+
+```{r}
+#| label: co_box_compare_strings
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  hsize = "1.10",
+  size = "1.05",
+  contents = "R code reads the same way with `stringr::str_trim()`, but in Go the prefix is [required](https://go.dev/ref/spec#Qualified_identifiers), not optional.",
+  fold = TRUE
+)
+```
+
+#### Reading files
+
+At the bottom of `main.go` we define a `read()` helper function:
+
+```{.go filename="read from cmd/minihost/main.go"}
+// read returns the contents of path, or "" if it cannot be read.
+func read(path string) string {
+    b, err := os.ReadFile(path) // <1>
+    if err != nil { // <2>
+        return "" // <3>
+    }
+    return string(b) // <4>
+}
+```
+1. `os.ReadFile()` returns two values: the file's bytes (`b`) and an error (`err`).  
+2. The `if err != nil` check plays the role of `tryCatch()` in R or `try`/`except` in Python. Nothing is thrown, though: Go returns the error as a value, and the code checks it.  
+3. Returns `""` (instead of an error).  
+4. Go never converts types automatically, so `string(b)` converts the bytes to text.  
+
+```{r}
+#| label: co_box_compare_read_file
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+`read()` is like `readr::read_file()` in R or `Path.read_text()` in Python, except that it returns `""` instead of an error.'
+)
+```
+
+Each `Item()` call works from the inside out:
+
+```{.go filename="main from cmd/minihost/main.go"}
+func main() {
+
+    r.Header("System")
+    r.Item("OS", system.OSName(read("/etc/os-release")))
+    r.Item("Kernel", strings.TrimSpace(read("/proc/sys/kernel/osrelease")))
+    r.Item("CPUs", strconv.Itoa(runtime.NumCPU()))
+    r.Item("Memory", system.Memory(read("/proc/meminfo")))
+}
+```
+
+`Item()` takes two strings, so `strconv.Itoa()` turns the `int` from `runtime.NumCPU()` into a string. The `system` lines pass the text from `read()` to `OSName()` and `Memory()` (see [`internal/system`](#internal-system)), and `r.Item()` prints what they return.
+
+```{r}
+#| label: co_box_compare_string_trrim
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+`strings.TrimSpace()` is like `trimws()` in R or `str.strip()` in Python.
+'
+)
+```
+
+## Imports
+
+`main.go` imports two packages that aren't in the standard library:
+
+```{.go filename="imports from cmd/minihost/main.go"}
+import (
+
+    "example.com/minihost/internal/report"
+    "example.com/minihost/internal/system"
+)
+```
+
+Each import path is the module path from `go.mod` (`example.com/minihost`) followed by the package's folder (`internal/report`). Go finds that folder inside the module, so nothing is downloaded.
+
+We can list each package's imports with the `-f` flag. The flag goes before `./...`:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+go list -f '{{.ImportPath}}: {{.Imports}}' ./...
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+example.com/minihost/cmd/minihost: [example.com/minihost/internal/report example.com/minihost/internal/system os runtime strconv strings]
+example.com/minihost/internal/report: [fmt io os]
+example.com/minihost/internal/system: [fmt strconv strings]
+```
+:::
+
+`.Imports` leaves out the imports in test files. `system_test.go` imports `testing`, which shows up with `{{.TestImports}}` instead:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+go list -f '{{.ImportPath}}: {{.TestImports}}' ./...
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+example.com/minihost/cmd/minihost: []
+example.com/minihost/internal/report: []
+example.com/minihost/internal/system: [testing]
+```
+:::
+
+![`system_test.go` in VS Code, with `go list` showing `.Imports` and `.TestImports` in the terminal](vscode-go-list-test-imports.png){fig-align="center" width="100%"}
+
+### Which package imports which
+
+The diagram below shows the imports between the three packages.
 
 ```{mermaid}
 %%| fig-cap: 'Imports between the minihost packages'
@@ -175,17 +516,528 @@ flowchart TD
     style system fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
 ```
 
-The arrows only point down. Go refuses to compile an import cycle, so neither `report` nor `system` can import `main`. In Bash, any function can call any other once the file is sourced, and nothing stops a loop.
+The arrows only point down for two reasons: no package can import `package main`, and Go refuses to compile an import cycle.
+
+```{r}
+#| label: co_box_compare_bash_pkgs
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+In Bash, any function can call any other once the file is sourced, and nothing stops two functions from calling each other.')
+```
+
+Both imported packages live in the `internal/` folder:
+
+```{verbatim}
+internal/
+├── report
+│   └── report.go
+└── system
+    ├── system.go
+    └── system_test.go
+```
+
+## `internal/report` {#internal-report}
+
+The `internal/report` package has one file, `report.go`. It holds the `Report` struct (see [Types, structs and methods](#types-structs-and-methods) below), plus `New()` and the four methods `main.go` calls:
+
+<details>
+  <summary>Expand to view `internal/report/report.go`</summary>
+
+```{.go filename="report.go"}
+// Package report prints the text report the way mini-lib.sh does.
+package report
+
+import (
+    "fmt"
+    "io"
+    "os"
+)
+
+// Report writes sections and items to w and collects deferred commands.
+type Report struct { // <1>
+    w        io.Writer
+    deferred []string // unexported: only this package can change it
+} // <1>
+
+// New returns a Report that writes to w.
+func New(w io.Writer) *Report { // <2>
+    return &Report{w: w}
+} // <2>
+
+// Header prints a section heading.
+func (r *Report) Header(title string) { // <3>
+    fmt.Fprintf(r.w, "\n== %s ==\n", title)
+}
+
+// Item prints one labeled value.
+func (r *Report) Item(label, value string) {
+    fmt.Fprintf(r.w, "  %-30s %s\n", label+":", value)
+}
+
+// Defer records a check that needs root and notes it in the report.
+func (r *Report) Defer(label, command string) {
+    r.deferred = append(r.deferred, "# "+label+"\n"+command)
+    r.Item(label, "needs root (see the end of this report)")
+}
+
+// PrintDeferred prints the deferred commands, if any.
+func (r *Report) PrintDeferred() {
+    if len(r.deferred) == 0 {
+        return
+    }
+    admin := rootAdmin()
+    r.Header("Commands for " + admin)
+    fmt.Fprintf(r.w, "  These checks need root. Ask %s to run them.\n\n", admin)
+    for _, d := range r.deferred {
+        fmt.Fprintf(r.w, "%s\n\n", d)
+    }
+} // <3>
+
+// rootAdmin returns POSIT_ROOT_ADMIN, or a default when it is unset.
+func rootAdmin() string { // <4>
+    if v := os.Getenv("POSIT_ROOT_ADMIN"); v != "" {
+        return v
+    }
+    return "your sudo administrator"
+} // <4>
+```
+1. This `type` is the `Report` struct used in `cmd/minihost/main.go`  
+2. `New()` returns a pointer to a new `Report` that prints to `w` (`main.go` passes `os.Stdout`)  
+3. Four methods called by `cmd/minihost/main.go`  
+4. `rootAdmin()` starts with a lowercase letter, so only code in `package report` (here, `PrintDeferred()`) can call it  
+
+</details>
+
+### Types, structs and methods
+
+`report.New()` returns a `*Report`, which is a pointer to a `Report` struct. A **[`struct`](https://go.dev/ref/spec#Struct_types)** is a named group of fields:
+
+```{.go filename="Report struct from internal/report/report.go"}
+type Report struct { // <1>
+    w        io.Writer // <2>
+    deferred []string // <3>
+}
+```
+1. `type Report struct` [declares a new type](https://go.dev/ref/spec#Type_declarations) named `Report` made of the fields between the braces.  
+2. `w` is the field name and `io.Writer` is its type (Go puts the name first). `New()` sets `w` when it builds the `Report`.  
+3. `deferred` is a [slice](https://go.dev/ref/spec#Slice_types) of strings, Go's growable list. It starts empty (`nil`), and `Defer()` adds each root-only command to it with `append()`.  
+
+
+```{r}
+#| label: co_box_compare_struct
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = 'A `struct` in Go is close to a named `list` in R or a `dataclass` in Python. A slice (such as `[]string`) is close to a character vector in R or a `list` in Python.')
+```
+
+The capital `R` in `type Report struct` [exports](https://go.dev/ref/spec#Exported_identifiers) it, so `main.go` can use `report.Report`. 
+
+
+```{verbatim}
+minihost/
+├── cmd
+│   └── minihost
+│       └── main.go
+│            └── r := report.New(os.Stdout) # <1>
+└── internal
+    └── report
+        └── report.go
+             └── Report struct # <2>
+                 ├── w         io.Writer # <3>
+                 └── deferred  []string  # <4>
+```
+1. `main.go` creates `r` by passing `os.Stdout` to `report.New()`. `r` is a `*Report`, a pointer to the struct below.  
+2. `report.go` declares the `Report` type. The capital `R` exports it, so `main.go` can use it.  
+3. `w` holds where the report prints. `New()` sets it to `os.Stdout`, and the methods read it as `r.w`.  
+4. `deferred` collects the root-only commands. `Defer()` appends to it, and `PrintDeferred()` prints it at the end.  
+
+
+The `w` field holds where the report prints. `w` starts with a lowercase letter, so it's unexported: only code in `package report` can read or set it.
+
+Its type, [`io.Writer`](https://pkg.go.dev/io#Writer), is an interface: any value with a `Write()` method fits. `os.Stdout` fits, and so would a buffer in a test.
+
+`New()` builds a `Report` and returns a pointer to it (`&Report{w: w}`). Go has no constructors, so a `New` function is [the convention](https://go.dev/doc/effective_go#composite_literals).
+
+#### Methods
+
+**A method is a function tied to a type**. In `report.go`, the `(r *Report)` before the name attaches `Item()` to `*Report`:
+
+```{.go filename="Item from internal/report/report.go"}
+func (r *Report) Item(label, value string) {
+```
+
+The diagram below lines up each part of the signature with what it does:
+
+```{mermaid}
+%%| fig-cap: 'The parts of the `Item()` method signature'
+%%| fig-align: 'center'
+%%| eval: true
+%%| echo: false
+%%{init: {'theme': 'default', 'themeVariables': {'fontSize':'18px'}}}%%
+
+block-beta
+    columns 5
+    kw["<code>func</code>"] recv["<code>(r *Report)</code>"] name["<code>Item</code>"] params["<code>(label, value string)</code>"] ret["<code>(none)</code>"]
+    space:5
+    d1["starts a function<br>declaration"] d2["receiver: the Report<br>Item() was called on"] d3["method name;<br>capital I exports it"] d4["two string<br>parameters"] d5["no return<br>value"]
+
+    kw --> d1
+    recv --> d2
+    name --> d3
+    params --> d4
+    ret --> d5
+
+    style kw fill:#4CBB9D,color:#FFFFFF
+    style recv fill:#4CBB9D,color:#FFFFFF
+    style name fill:#4CBB9D,color:#FFFFFF
+    style params fill:#4CBB9D,color:#FFFFFF
+    style ret fill:#4CBB9D,color:#FFFFFF
+    style d1 fill:#FFFFFF,color:#000000,stroke:#333
+    style d2 fill:#FFFFFF,color:#000000,stroke:#333
+    style d3 fill:#FFFFFF,color:#000000,stroke:#333
+    style d4 fill:#FFFFFF,color:#000000,stroke:#333
+    style d5 fill:#FFFFFF,color:#000000,stroke:#333
+```
+
+Reading the line left to right:
+
+* `func`: starts a function declaration.
+* `(r *Report)`: the [receiver](https://go.dev/ref/spec#Method_declarations).
+    * It makes `Item()` a method of `*Report`. Inside the method, `r` is the `Report` that `Item()` was called on.
+    * The `*` makes it a [pointer receiver](https://go.dev/doc/effective_go#pointers_vs_values): `Item()` gets the address of the `Report`, not a copy, so it works on the same value `main.go` holds.
+* `Item`: the method name.
+    * The capital `I` exports it, so `main.go` can call `r.Item()`.
+* `(label, value string)`: two parameters, both strings.
+    * When parameters share a type, Go lets us write the type once (the long form is `label string, value string`).
+* Return type: none.
+    * Nothing sits between `)` and `{`, so `Item()` returns no value. The body prints `label` and `value` to `r.w`.
+
+When `main.go` runs `r.Item("OS", ...)`, Go passes `r` as the receiver and the two strings as `label` and `value`.
+
+```{r}
+#| label: co_box_compare_r_receiver
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = "
+The receiver `r` does the same job as `self` in a Python method. Go has types with methods and interfaces, but no classes and no inheritance, which is why it's only [sort of](https://go.dev/doc/faq#Is_Go_an_object-oriented_language) object oriented. In R, the closest match is an R6 class, where `r$item()` calls a method stored on the object.")
+```
+
+The diagram below follows `r` and `w` across the two files. The program passes from `main.go` to `report.go` and back, twice:
+
+```{mermaid}
+%%| fig-cap: 'How `r` and `w` pass between `main.go` and `report.go`'
+%%| fig-align: 'center'
+%%| eval: true
+%%| echo: false
+%%{init: {'theme': 'default', 'themeVariables': {'fontSize':'16px'}}}%%
+
+flowchart TB
+    subgraph mg["<strong><code>main.go</code></strong>"]
+        stdout(["<code>os.Stdout</code>"])
+        mkcall("<code>r := report.New(os.Stdout)</code>")
+        rvar("<code>r</code> holds the <code>*Report</code>")
+        calls("<code>r.Item(...)</code>")
+    end
+    subgraph rg["<strong><code>report.go</code></strong>"]
+        newfn[["<code>func New(w io.Writer)</code>"]]
+        lit("<code>&Report{w: w}</code>")
+        recv[["<code>func (r *Report) Item(...)</code>"]]
+        fp("<code>fmt.Fprintf(r.w, ...)</code>")
+    end
+    term(["terminal"])
+
+    stdout --> mkcall
+    mkcall -->|"i. <code>os.Stdout</code> becomes <code>w</code>"| newfn
+    newfn --> lit
+    lit -->|"ii. returns a <code>*Report</code>"| rvar
+    rvar --> calls
+    calls -->|"iii. <code>r</code> becomes the receiver"| recv
+    recv --> fp
+    fp -->|"iv. <code>r.w</code> is <code>os.Stdout</code>"| term
+
+    style mg fill:#ffedd5,color:#000000,stroke:#fb923c,stroke-width:2px,rx:10,ry:10
+    style mkcall fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5,font-size:12px
+    style rvar fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5,font-size:12px
+    style calls fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5
+    
+
+    style rg fill:#cffafe,color:#000000,stroke:#22d3ee,stroke-width:2px,rx:10,ry:10
+    style newfn fill:#67e8f9,color:#000000,stroke:#0891b2,rx:5,ry:5,font-size:13px
+    style fp fill:#67e8f9,color:#000000,stroke:#0891b2,rx:5,ry:5,font-size:12px
+    style recv fill:#67e8f9,color:#000000,stroke:#0891b2,rx:5,ry:5,font-size:12px
+    style lit fill:#67e8f9,color:#000000,stroke:#0891b2,rx:5,ry:5
+
+
+```
+
+`New()` sets `w` once. After that, the methods read it as `r.w`. The `r` in `main.go` and the receiver `r` in `report.go` hold the same pointer, so every method writes to `os.Stdout`.
+
+## `internal/system` {#internal-system}
+
+The `internal/system` package has two files. `system.go` holds `OSName()` and `Memory()`, the two functions `main.go` calls:
+
+<details>
+  <summary>Expand to view `system.go`</summary>
+
+```{.go filename="system.go"}
+// Package system reads the OS name and memory from the text of /etc and /proc files.
+package system // <1>
+
+import ( // <2>
+    "fmt" // <3>
+    "strconv" // <4>
+    "strings" // <5>
+)
+
+// OSName returns PRETTY_NAME from the text of /etc/os-release, or "unknown".
+func OSName(osRelease string) string { // <6>
+    if v := field(osRelease, "PRETTY_NAME", "="); v != "" { // <7>
+        return strings.Trim(v, `"`) // <8>
+    }
+    return "unknown" // <9>
+}
+
+// Memory returns total and available memory from the text of /proc/meminfo.
+func Memory(meminfo string) string { // <10>
+    total := gib(field(meminfo, "MemTotal", ":")) // <11>
+    avail := gib(field(meminfo, "MemAvailable", ":")) // <12>
+    return fmt.Sprintf("%s total, %s available", total, avail) // <13>
+}
+
+// field returns the value after sep on the line that starts with key.
+func field(text, key, sep string) string { // <14>
+    for _, line := range strings.Split(text, "\n") { // <15>
+        k, v, ok := strings.Cut(line, sep) // <16>
+        if ok && strings.TrimSpace(k) == key { // <17>
+            return strings.TrimSpace(v) // <18>
+        }
+    }
+    return "" // <19>
+}
+
+// gib converts a /proc/meminfo value such as "16314128 kB" to "15.6Gi".
+func gib(kb string) string { // <20>
+    n, err := strconv.ParseFloat(strings.TrimSuffix(kb, " kB"), 64) // <21>
+    if err != nil { // <22>
+        return "?" // <23>
+    }
+    return fmt.Sprintf("%.1fGi", n/1024/1024) // <24>
+}
+```
+1. Every file in the `internal/system` folder starts with `package system`.  
+2. The `import` block lists the three standard library packages this file uses.  
+3. [`fmt`](https://pkg.go.dev/fmt) formats text; this file uses `fmt.Sprintf()`.  
+4. [`strconv`](https://pkg.go.dev/strconv) converts between strings and numbers; this file uses `strconv.ParseFloat()`.  
+5. [`strings`](https://pkg.go.dev/strings) holds the text helpers: `Trim()`, `Split()`, `Cut()`, `TrimSpace()`, and `TrimSuffix()`.  
+6. `OSName()` takes the text of `/etc/os-release` and returns a string. The capital `O` exports it, so `main.go` can call it.  
+7. `field()` looks for the `PRETTY_NAME` line, split at `=`. `v` is declared inside the `if` statement, so it only exists in this block, and the block runs only when `v` isn't empty.  
+8. `strings.Trim()` removes the double quotes around the value. `` `"` `` is a raw string literal holding one double quote.  
+9. Returns `"unknown"` when the text has no `PRETTY_NAME` line (or is empty, because `read()` couldn't read the file).  
+10. `Memory()` takes the text of `/proc/meminfo` and returns a string. The capital `M` exports it.  
+11. `field()` finds the `MemTotal` value (such as `16314128 kB`), split at `:`, and `gib()` converts it to gibibytes.  
+12. The same steps for `MemAvailable`.  
+13. `fmt.Sprintf()` fills the two `%s` verbs with `total` and `avail`, giving the same layout as `free -h` piped into `awk` in the Bash script.  
+14. `field()` takes three strings: the text, the key to find, and the separator. The lowercase `f` keeps it inside `package system`.  
+15. `strings.Split()` breaks the text into lines, and `range` loops over them. `range` gives an index and a value; `_` discards the index.  
+16. [`strings.Cut()`](https://pkg.go.dev/strings#Cut) splits the line at the first `sep`: `k` is the part before it, `v` the part after, and `ok` is `false` when the line has no `sep`.  
+17. The line matches when it had a separator and its key, without surrounding spaces, equals `key`.  
+18. Returns the value without surrounding spaces, which also ends the loop.  
+19. Returns `""` when no line matched.  
+20. `gib()` takes a `/proc/meminfo` value such as `16314128 kB`. The lowercase `g` keeps it inside `package system`.  
+21. `strings.TrimSuffix()` drops the ` kB` unit, and `strconv.ParseFloat()` turns the rest into a 64-bit number. It returns the number (`n`) and an error (`err`).  
+22. `err` isn't `nil` when the text isn't a number (for example, when `field()` returned `""`).  
+23. Returns `"?"` in place of a size.  
+24. Dividing by 1024 twice converts kilobytes to gibibytes, and `%.1f` keeps one decimal place (`16314128 kB` becomes `15.6Gi`).  
+
+</details>
+
+In short, the four functions in `system.go` do this:
+
+* `OSName()` returns the `PRETTY_NAME` value from the `/etc/os-release` text without its quotes, or `"unknown"` if it isn't there.
+* `Memory()` builds the same total and available text that `free -h` piped into `awk` prints in the Bash script.
+* `field()` splits the text into lines and returns the value for `key`. It starts with a lowercase letter, so only `OSName()`, `Memory()`, and other code in `package system` can call it.
+* `gib()` converts kilobytes to gibibytes (`n/1024/1024`) with one decimal place, or returns `"?"` when the value isn't a number.
+
+The tree below shows which `system.go` functions `main.go` calls, and which ones stay inside the package:
+
+```{verbatim}
+minihost/
+├── cmd
+│   └── minihost
+│       └── main.go
+│            ├── system.OSName(read("/etc/os-release")) # <1>
+│            └── system.Memory(read("/proc/meminfo"))   # <1>
+└── internal
+    └── system
+        └── system.go
+             ├── OSName()     # <2>
+             │   └── field()  # <3>
+             └── Memory()     # <2>
+                 ├── field()  # <3>
+                 └── gib()    # <4>
+```
+1. `main.go` calls the two exported functions with the package name in front, and passes them the file text from `read()`.  
+2. `OSName()` and `Memory()` start with a capital letter, so `main.go` can call them.  
+3. `field()` finds the value for a key in the text. It starts with a lowercase letter, so only code in `package system` can call it.  
+4. `gib()` converts the `MemTotal` and `MemAvailable` values to gibibytes. It's unexported too.  
+
+```{r}
+#| label: co_box_compare_system
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  hsize = "1.10",
+  size = "1.05",
+  fold = TRUE,
+  contents = '
+Each `system.go` function has a close match in R, Python, and Bash:
+
+* **`OSName()`**
+    * In R, `readLines()` and `sub()` on `/etc/os-release`   
+    * In Python, `platform.freedesktop_os_release()` (Python 3.10 or later)   
+    * In Bash, sourcing `/etc/os-release` to echo `$PRETTY_NAME`  
+* **`Memory()`**
+    * In R, `ps::ps_system_memory()`   
+    * In Python, `psutil.virtual_memory()`   
+    * In Bash, `free -h` piped into `awk`    
+* **`field()`**
+    * In R, `strsplit()` and `trimws()` 
+    * In Python, `str.partition()` 
+    * In Bash, `awk -F`     
+* **`gib()`**
+    * In R, `as.numeric()` 
+    * In Python, `float()`   
+    * In Bash, `awk` arithmetic 
+
+The biggest difference is in `gib()`. On bad input, R returns `NA` (with a warning for text such as `"abc"`, but not for `""`) and Python raises a `ValueError`. Go returns the error as a second value (`err`), so `gib()` checks it on the next line.')
+```
+
+
+The diagram below follows the file text from `main.go` into `system.go` and back:
+
+```{mermaid}
+%%| fig-cap: 'How the file text passes between `main.go` and `system.go`'
+%%| fig-align: 'center'
+%%| eval: true
+%%| echo: false
+%%{init: {'theme': 'default', 'themeVariables': {'fontSize':'16px'}}}%%
+
+flowchart TD
+    subgraph mg["<strong><code>main.go</code></strong>"]
+        rd("<code>read(path)</code> returns the file text")
+        callx("<code>system.OSName(...)</code><br><code>system.Memory(...)</code>")
+        item("<code>r.Item(...)</code>")
+    end
+    subgraph sg["<strong><code>system.go</code></strong>"]
+        exp[["<code>func OSName()</code><br><code>func Memory()</code>"]]
+        helpers[["<code>field()</code> and <code>gib()</code>"]]
+        out("<code>return</code> the OS name<br>or memory totals")
+    end
+
+    rd -->|"passed in as the argument"| callx
+    callx -->|"i. the file text goes to the<br>exported (capitalized) functions"| exp
+    exp -->|"ii. exported functions call<br>unexported helpers"| helpers
+    helpers --> out
+    out -->|"iii. a string"| item
+
+    style mg fill:#ffedd5,color:#000000,stroke:#fb923c,stroke-width:2px,rx:10,ry:10
+    style rd fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5
+    style callx fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5
+    style item fill:#fdba74,color:#000000,stroke:#ea580c,rx:5,ry:5
+
+    style sg fill:#ffe4e6,color:#000000,stroke:#fb7185,stroke-width:2px,rx:10,ry:10
+    style exp fill:#fda4af,color:#000000,stroke:#e11d48,rx:5,ry:5
+    style helpers fill:#fda4af,color:#000000,stroke:#e11d48,rx:5,ry:5
+    style out fill:#fda4af,color:#000000,stroke:#e11d48,rx:5,ry:5
+```
+
+### Testing `system`
+
+`system_test.go` tests both functions on sample text from `/etc/os-release` and `/proc/meminfo`:
+
+<details>
+  <summary>Expand to view `system_test.go`</summary>
+
+```{.go filename="system_test.go"}
+package system
+
+import "testing" // <1>
+
+func TestOSName(t *testing.T) { // <2>
+    text := "NAME=\"AlmaLinux\"\nPRETTY_NAME=\"AlmaLinux 9.5 (Teal Serval)\"\n"
+    if got, want := OSName(text), "AlmaLinux 9.5 (Teal Serval)"; got != want { // <3>
+        t.Errorf("OSName() = %q, want %q", got, want)
+    }
+    if got := OSName(""); got != "unknown" { // <4>
+        t.Errorf("OSName(\"\") = %q, want unknown", got)
+    }
+}
+
+func TestMemory(t *testing.T) {
+    text := "MemTotal:       16777216 kB\nMemFree:  1 kB\nMemAvailable:    8388608 kB\n" // <5>
+    if got, want := Memory(text), "16.0Gi total, 8.0Gi available"; got != want {
+        t.Errorf("Memory() = %q, want %q", got, want)
+    }
+}
+```
+1. `testing` is the standard library's test package, so the tests need nothing in `go.mod`  
+2. Test functions start with `Test` and take a `*testing.T`; `go test ./...` finds and runs them  
+3. `got` and `want` are declared inside the `if` statement; `t.Errorf()` reports a failure and the test keeps running  
+4. Empty text (the result of `read()` when a file can't be read) returns `"unknown"`  
+5. Sample `/proc/meminfo` text: 16777216 kB is 16.0Gi and 8388608 kB is 8.0Gi  
+
+</details>
+
+The table below maps the three packages back to the Bash scripts:
+
++-------------------+-------------------+-----------------------------------------------+----------------------------------------+
+| Go package (path) | `.go` file(s)     | Does                                          | Bash counterpart                       |
++===================+===================+===============================================+========================================+
+| `cmd/minihost`    | `main.go`         | Runs the checks in order                      | `main` in `mini-host`                  |
++-------------------+-------------------+-----------------------------------------------+----------------------------------------+
+| `internal/report` | `report.go`       | Prints headings, items, and deferred commands | `mini-lib.sh`                          |
++-------------------+-------------------+-----------------------------------------------+----------------------------------------+
+| `internal/system` | `system.go`\      | Reads the OS name and memory from file text   | `os_name` and `free` piped into `awk`  |
+|                   | `system_test.go`  |                                               |                                        |
++-------------------+-------------------+-----------------------------------------------+----------------------------------------+
+
+
 
 ## Public and private in Go
 
-Go has two levels of privacy, and the compiler enforces both.
+Go has two levels of privacy, and the Go toolchain enforces both.
 
 ### Capital letters export
 
-Inside a package, a name that starts with a capital letter is exported; anything else is private to the package. There's no `NAMESPACE` file and no `@export` tag. In `mini-host`, `os_name` sources `/etc/os-release` in a subshell and prints `PRETTY_NAME`. In `internal/system`, the same job is `OSName`:
+Inside a package, a name that starts with a capital letter is exported and anything else is private to the package. In `internal/system`, `OSName` finds the OS name:
 
-``` go
+
+```{.go filename="OSName from internal/system/system.go"}
 // OSName returns PRETTY_NAME from the text of /etc/os-release, or "unknown".
 func OSName(osRelease string) string {
     if v := field(osRelease, "PRETTY_NAME", "="); v != "" {
@@ -193,7 +1045,12 @@ func OSName(osRelease string) string {
     }
     return "unknown"
 }
+```
 
+`OSName` starts with a capital letter, so `main` can call it as `system.OSName`. 
+`field` starts with a lowercase letter, so only code in the `system` package can call it.
+
+```{.go filename="field from internal/system/system.go"}
 // field returns the value after sep on the line that starts with key.
 func field(text, key, sep string) string {
     for _, line := range strings.Split(text, "\n") {
@@ -206,11 +1063,27 @@ func field(text, key, sep string) string {
 }
 ```
 
-`OSName` starts with a capital letter, so `main` can call it as `system.OSName`. `field` starts with a lowercase letter, so only code in the `system` package can call it. In Bash, every function in `mini-lib.sh` is as public as `main`.
+```{r}
+#| label: co_box_compare_exports
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = "
+Go marks exports with a capital letter instead of a list:
 
-The Bash version reads the file itself. The Go version takes the file's text, so a test can pass it a string instead of a file. We'll come back to that choice when we convert the script.
+* **R**: an R package lists its exports in the `NAMESPACE` file, usually written from `@export` tags. Go has neither. `go doc` lists only the exported names, much like the index of an R package's help pages. Go reads the comment above each function the way `roxygen2` reads `#'` comments, with no tags.
+* **Bash**: every function in a sourced file is public, so the helpers in `mini-lib.sh` are as easy to call as `main`. In `mini-host`, `os_name` reads `/etc/os-release` itself (it sources the file in a subshell and prints `PRETTY_NAME`). `OSName` takes the file's text instead.")
+```
 
-`go doc` lists only the exported names, much like the index of an R package's help pages:
+`OSName` takes the file's text, not a path, so a test can pass it a string instead of a file. We'll come back to that choice when we convert the script.
+
+`go doc` lists only the exported names:
 
 ```{bash}
 #| eval: false
@@ -223,14 +1096,15 @@ go doc ./internal/system
 ```{verbatim}
 package system // import "example.com/minihost/internal/system"
 
-Package system reads the OS, kernel, and memory from /etc and /proc.
+Package system reads the OS name and memory from the text of /etc and /proc
+files.
 
 func Memory(meminfo string) string
 func OSName(osRelease string) string
 ```
 :::
 
-`field` and `gib` (the helper that converts kilobytes) aren't listed. The comment above each function is its documentation. Go reads it the way `roxygen2` reads `#'` comments, with no tags.
+`field` and `gib` (the helper that converts kilobytes) aren't listed. The comment above each function is its documentation.
 
 ### `internal/` keeps code inside the module
 
@@ -245,20 +1119,29 @@ package example.com/try
 ```
 :::
 
-This is the difference from R's `:::`. In R, an unexported function is hidden but reachable. In Go, an internal package isn't reachable at all, so I can rename or rewrite anything under `internal/` without breaking someone else's code.
+In Go, an internal package isn't reachable at all, so I can rename or rewrite anything under `internal/` without breaking someone else's code.
 
 ```{r}
-#| label: co_box_internal
+#| label: co_box_compare_internal
 #| echo: false
 #| eval: true
 #| results: asis
 co_box(
-  color = "b",
-  header = "Why is all of `minihost` internal?",
-  contents = "`minihost` is a command, not a library. Nobody should import its packages, so every package except `cmd/minihost` lives under `internal/`. If one of them becomes useful to other tools, moving it out of `internal/` is the moment it becomes a public API.",
-  fold = FALSE
-)
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = "
+Go blocks the import outright, where R and Python only hide the code:
+
+* **R**: this is the difference from R's `:::`. In R, an unexported function is hidden but reachable: `pkg:::helper()` calls it anyway.
+* **Python**: a leading underscore (`_helper()` or a `_internal` module) marks code as private by convention only. `from pkg._internal import helper` still works, and Python has nothing that enforces it.")
 ```
+
+#### Why is all of `minihost` internal?
+
+`minihost` is a command, not a library. Nobody should import its packages, so every package except `cmd/minihost` lives under `internal/`. If one of them becomes useful to other tools, moving it out of `internal/` is the moment it becomes a public API.
 
 ## Converting `mini-host`
 
@@ -266,15 +1149,19 @@ With the layout in place, the conversion itself is short. Each part of the Bash 
 
 ### `DEFERRED` becomes an unexported field
 
-The `report` package replaces `mini-lib.sh`. The `DEFERRED` array becomes a field on a `Report` struct, and its name starts with a lowercase letter:
+The `report` package replaces `mini-lib.sh`. The `DEFERRED` array becomes a field on a `Report` struct:
 
-``` go
+```{.go filename="Report struct from internal/report/report.go"}
 // Report writes sections and items to w and collects deferred commands.
 type Report struct {
     w        io.Writer
     deferred []string // unexported: only this package can change it
 }
+```
 
+Its name (`deferred`) starts with a lowercase letter, so only code in `report` can change it. `Defer()` is how `main.go` adds to it:
+
+```{.go filename="Defer from internal/report/report.go"}
 // Defer records a check that needs root and notes it in the report.
 func (r *Report) Defer(label, command string) {
     r.deferred = append(r.deferred, "# "+label+"\n"+command)
@@ -282,13 +1169,51 @@ func (r *Report) Defer(label, command string) {
 }
 ```
 
-`main` can call `r.Defer()` and `r.PrintDeferred()`, because both are exported. It can't write `r.deferred = nil`: the compiler rejects it. In Bash, any line of the script can overwrite `DEFERRED`.
+`main` can call `r.Defer()` and `r.PrintDeferred()`, because both are exported. 
+
+```{.go filename="r.Defer() from cmd/minihost/main.go"}
+func main() {
+
+    r.Header("Listening TCP ports")
+    r.Defer("Process owning each port", "sudo ss -ltnp")
+
+}
+```
+
+
+```{.go filename="r.PrintDeferred() from cmd/minihost/main.go"}
+func main() {
+
+    r.PrintDeferred()
+}
+```
+
+`main.go` can't write `r.deferred = nil` (the compiler rejects it). 
+
+```{r}
+#| label: co_box_compare_deferred
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "g",
+  header = "Language Comparison",
+  fold = TRUE,
+  hsize = "1.10",
+  size = "1.05",
+  contents = '
+In Bash, any line of the script can overwrite `DEFERRED`.')
+```
+
+
 
 ### Reading text, not files
 
-`OSName` reads the text of `/etc/os-release`, and `Memory` reads the text of `/proc/meminfo`. Because both take a string, the tests in `system_test.go` pass them a few lines of text and never touch `/etc` or `/proc`. `main` does the reading and passes the text along:
+`OSName` reads the text of `/etc/os-release`, and `Memory` reads the text of `/proc/meminfo`. Because both take a string, the tests in `system_test.go` pass them a few lines of text and never touch `/etc` or `/proc`. 
 
-``` go
+`main` does the reading and passes the text along:
+
+```{.go filename="main from cmd/minihost/main.go"}
 func main() {
     r := report.New(os.Stdout)
 
@@ -316,21 +1241,39 @@ We can run the tests, then build a static binary:
 #| code-fold: false
 #| echo: true
 go test ./...
+```
+
+::: {style="font-style: italic;"}
+
+```{verbatim}
+?       example.com/minihost/cmd/minihost       [no test files]
+?       example.com/minihost/internal/report    [no test files]
+ok      example.com/minihost/internal/system    (cached)
+```
+:::
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
 CGO_ENABLED=0 go build -o minihost ./cmd/minihost
+```
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
 ./minihost
 ```
 
 ::: {style="font-style: italic;"}
-```{verbatim}
-?   	example.com/minihost/cmd/minihost	[no test files]
-?   	example.com/minihost/internal/report	[no test files]
-ok  	example.com/minihost/internal/system	0.001s
 
+```{verbatim}
 == System ==
   OS:                            Pop!_OS 24.04 LTS
   Kernel:                        7.2.15-76070215-generic
   CPUs:                          14
-  Memory:                        23.1Gi total, 8.9Gi available
+  Memory:                        23.1Gi total, 9.5Gi available
 
 == Listening TCP ports ==
   Process owning each port:      needs root (see the end of this report)
@@ -341,220 +1284,18 @@ ok  	example.com/minihost/internal/system	0.001s
 # Process owning each port
 sudo ss -ltnp
 ```
+
 :::
 
-The report matches `bash/mini-host` line for line, except for rounding: `free -h` prints `23Gi`, and the Go version prints `23.1Gi`. The difference is that `minihost` is one file. I can copy it to a server without `mini-lib.sh`, and it doesn't care which version of Bash is installed.
-
-### Running on a RHEL server
-
-The output above came from my laptop, which runs Pop!_OS. The scripts were written for RHEL, so the real test is a RHEL server. I don't keep one around, so I launched a short lived RHEL 9 instance on AWS EC2.
-
-The commands below reuse the key pair (`aws-dev`), security group (`dev-sg`), and CLI profile (`dev-deploy`) from my [DevOps for Data Science labs](https://mjfrigaard.github.io/do4ds-labs/). [Stand up an EC2 instance](https://mjfrigaard.github.io/do4ds-labs/aws-ec2.html) creates the key pair and security group. [AWS Server Login](https://mjfrigaard.github.io/do4ds-labs/aws-ssh-ec2.html) covers the SSH login.
-
-#### Finding the RHEL 9 AMI
-
-An Amazon Machine Image (AMI) is the template a new instance boots from. Red Hat publishes its images from the AWS account `309956199498`, so filtering on that owner rules out look-alike community images. The query sorts the matches by date and keeps the newest RHEL 9 image:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-aws ec2 describe-images \
-  --owners 309956199498 \
-  --filters "Name=name,Values=RHEL-9.*_HVM-*-x86_64-*" \
-            "Name=state,Values=available" \
-  --query "sort_by(Images, &CreationDate)[-1].[ImageId,Name]" \
-  --output text \
-  --profile dev-deploy
-```
-
-::: {style="font-style: italic;"}
-```{verbatim}
-ami-01df8e07b8a738761	RHEL-9.8.0_HVM-20261021-x86_64-0-Hourly2-GP3
-```
-:::
-
-`Hourly2` means the RHEL subscription is billed by the hour with the instance, so there's nothing to register. Your AMI ID will differ by region and release.
-
-#### Launching the instance
-
-`minihost` only reads `/etc` and `/proc`, so the launch skips the S3 instance profile the labs attach. The `Name` tag makes the instance easy to find in the console (and easy to remember to terminate):
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-AMI_ID=$(aws ec2 describe-images \
-  --owners 309956199498 \
-  --filters "Name=name,Values=RHEL-9.*_HVM-*-x86_64-*" \
-            "Name=state,Values=available" \
-  --query "sort_by(Images, &CreationDate)[-1].ImageId" \
-  --output text \
-  --profile dev-deploy)
-
-RHEL_ID=$(aws ec2 run-instances \
-  --image-id "$AMI_ID" \
-  --instance-type t3.micro \
-  --key-name aws-dev \
-  --security-groups dev-sg \
-  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=minihost-rhel9}]' \
-  --query "Instances[0].InstanceId" \
-  --output text \
-  --profile dev-deploy)
-```
-
-The instance starts in the `pending` state. `aws ec2 wait` checks it every 15 seconds and returns once it's `running`. Then I look up its public IP address:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-aws ec2 wait instance-running \
-  --instance-ids "$RHEL_ID" \
-  --profile dev-deploy
-
-RHEL_IP=$(aws ec2 describe-instances \
-  --instance-ids "$RHEL_ID" \
-  --query "Reservations[0].Instances[0].PublicIpAddress" \
-  --output text \
-  --profile dev-deploy)
-```
-
-If `ssh` times out in the next step, the port 22 rule in `dev-sg` probably doesn't match my current IP address.
-
-#### Copying the files
-
-RHEL images on EC2 use the same login account as Amazon Linux: `ec2-user`. From the `minihost/` folder, I copy the Go binary and the two Bash files with `scp`:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-scp -i ~/.ssh/aws-dev.pem \
-  minihost bash/mini-host bash/mini-lib.sh \
-  ec2-user@"$RHEL_IP":~
-```
-
-The first connection asks me to confirm the server's fingerprint, because my laptop has never seen it. Type `yes`, then log in:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-ssh -i ~/.ssh/aws-dev.pem ec2-user@"$RHEL_IP"
-```
-
-#### Running both versions
-
-I run both versions as `ec2-user`, an ordinary user, the way the scripts expect. Each report goes to a file, so `diff` can compare them:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-./minihost > go.txt
-./mini-host > bash.txt
-cat go.txt
-```
-
-::: {style="font-style: italic;"}
-```{verbatim}
-== System ==
-  OS:                            Red Hat Enterprise Linux 9.8 (Plow)
-  Kernel:                        5.14.0-687.59.1.el9_8.x86_64
-  CPUs:                          2
-  Memory:                        0.7Gi total, 0.3Gi available
-
-== Listening TCP ports ==
-  Process owning each port:      needs root (see the end of this report)
-
-== Commands for your sudo administrator ==
-  These checks need root. Ask your sudo administrator to run them.
-
-# Process owning each port
-sudo ss -ltnp
-```
-:::
-
-The binary I built on Pop!_OS ran on RHEL unchanged. `ldd` confirms why: `CGO_ENABLED=0` linked everything the program needs into the file.
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-ldd ./minihost
-```
-
-::: {style="font-style: italic;"}
-```{verbatim}
-	not a dynamic executable
-```
-:::
-
-`diff` finds one difference between the two reports:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-diff bash.txt go.txt
-```
-
-::: {style="font-style: italic;"}
-```{verbatim}
-6c6
-<   Memory:                        717Mi total, 353Mi available
----
->   Memory:                        0.7Gi total, 0.3Gi available
-```
-:::
-
-A `t3.micro` has less than 1 GiB of memory. `free -h` switches to `Mi` below that, but `Memory()` always prints `Gi`. Everything else matches line for line.
-
-#### Without the helper file
-
-The real difference shows up when each program is copied alone. I put `mini-host` and `minihost` in a folder without `mini-lib.sh` and ran them again:
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-mkdir solo && cp mini-host minihost solo/ && cd solo
-./mini-host
-```
-
-::: {style="font-style: italic;"}
-```{verbatim}
-./mini-host: line 11: /home/ec2-user/solo/mini-lib.sh: No such file or directory
-```
-:::
-
-The `|| exit 1` stopped the script before it printed a line. `./minihost` printed the full report, because the `report` package was compiled into the binary. This is the second cost from [Why port the scripts?](../p1-pkgs-modules-libs/index.qmd#why-port-the-scripts) in action: the Bash version has to travel in pairs, and the Go version doesn't.
-
-#### Terminating the instance
-
-The instance bills by the hour, RHEL subscription included. When I'm done, I terminate it from my laptop (not the instance):
-
-```{bash}
-#| eval: false
-#| code-fold: false
-#| echo: true
-aws ec2 terminate-instances \
-  --instance-ids "$RHEL_ID" \
-  --profile dev-deploy
-
-aws ec2 wait instance-terminated \
-  --instance-ids "$RHEL_ID" \
-  --profile dev-deploy
-```
-
-Terminating can't be undone, and the root volume goes with the instance. That's fine here, because the only files on it are the ones we copied.
+The report matches `bash/mini-host` line for line, except for rounding: `free -h` prints `23Gi`, and the Go version prints `23.1Gi`. The bigger difference is that `minihost` is one file. I can copy it to a server without `mini-lib.sh`, and it doesn't care which version of Bash is installed.
 
 ## Recap
 
-In `minihost`, capital letters decided what each package exported, and `internal/` decided what the module exported. `mini-lib.sh` became one internal package, a global array became an unexported field, and the finished binary ran on RHEL without its helper file. `go.mod` named the module, and functions that take text instead of file paths made `system` testable without `/etc` or `/proc`.
+1. In `minihost`, capital letters decided what each package exported, and `internal/` decided what the module exported. 
+2. `mini-lib.sh` became one internal package, a global array became an unexported field, and `go build` turned the module into one binary that doesn't need `mini-lib.sh`. 
+3. `go.mod` named the module, and functions that take text instead of file paths made `system` testable without `/etc` or `/proc`.
 
-In the next post, we'll give `minihost` subcommands and flags, Go's answer to a Bash `case` statement and `getopts`.
+In [part 3](../p3-rhel-server/index.qmd), we'll copy `minihost` and the Bash script to a RHEL server and run them side by side.
 
 ## Links
 
@@ -562,4 +1303,6 @@ In the next post, we'll give `minihost` subcommands and flags, Go's answer to a 
 * [How to Write Go Code](https://go.dev/doc/code)
 * [Internal packages (Go 1.4 design document)](https://go.dev/s/go14internal)
 * [R Packages (2e): the package namespace](https://r-pkgs.org/dependencies-mindset-background.html)
-* [How to start a Go project in 2023 (Ben Boyter)](https://boyter.org/posts/how-to-start-go-project-2023/) (written for Go 1.20; since Go 1.21, the standard library has `log/slog` for structured logs, and `go.mod` can have a `toolchain` line that names the exact Go release to build with)
+* [How to start a Go project in 2023 (Ben Boyter)](https://boyter.org/posts/how-to-start-go-project-2023/) (written for Go 1.20)[^boyter]
+
+[^boyter]: Since Go 1.21, the standard library has `log/slog` for structured logs. `go.mod` can also have a `toolchain` line that names the exact Go release to build with.

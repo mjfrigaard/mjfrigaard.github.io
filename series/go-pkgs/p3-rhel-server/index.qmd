@@ -1,0 +1,258 @@
+---
+title: "Running a Go Binary on RHEL"
+subtitle: "Part 3 (`go-pkgs` series): run the Bash and Go versions of `mini-host` side by side on a RHEL 9 server"
+author: "Martin Frigaard"
+date: "2026-12-21"
+categories: [Go, Bash, AWS]
+draft: true
+toc: true
+toc-depth: 3
+toc-title: 'Contents'
+toc-location: right
+code-fold: show
+code-summary: 'show/hide'
+callout-icon: false
+freeze: true
+execute:
+  echo: true
+  warning: false
+  eval: false
+  collapse: true
+---
+
+```{r}
+#| label: setup
+#| eval: true
+#| echo: false
+#| include: false
+source("../../_common.R")
+```
+
+```{r}
+#| label: co_box_rev
+#| echo: false
+#| eval: true
+#| results: asis
+co_box(
+  color = "r",
+  header = "Warning",
+  contents = "This post is current being revised. Thank you for your patience.",
+  fold = FALSE
+)
+```
+
+<br>
+
+In [part 2](../p2-small-script/index.qmd), I converted the `mini-host` Bash script to a Go module (`minihost`) and ran both versions on my laptop, which runs Pop!\_OS. The scripts were written for RHEL, so the real test is a RHEL server. I don't keep one around, so I launched a short lived RHEL 9 instance on AWS EC2.
+
+The commands below reuse the key pair (`aws-dev`), security group (`dev-sg`), and CLI profile (`dev-deploy`) from my [DevOps for Data Science labs](https://mjfrigaard.github.io/do4ds-labs/). [Stand up an EC2 instance](https://mjfrigaard.github.io/do4ds-labs/aws-ec2.html) creates the key pair and security group. [AWS Server Login](https://mjfrigaard.github.io/do4ds-labs/aws-ssh-ec2.html) covers the SSH login.
+
+## Finding the RHEL 9 AMI
+
+An Amazon Machine Image (AMI) is the template a new instance boots from. Red Hat publishes its images from the AWS account `309956199498`, so filtering on that owner rules out look-alike community images. The query sorts the matches by date and keeps the newest RHEL 9 image:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+aws ec2 describe-images \
+  --owners 309956199498 \
+  --filters "Name=name,Values=RHEL-9.*_HVM-*-x86_64-*" \
+            "Name=state,Values=available" \
+  --query "sort_by(Images, &CreationDate)[-1].[ImageId,Name]" \
+  --output text \
+  --profile dev-deploy
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+ami-01df8e07b8a738761	RHEL-9.8.0_HVM-20261021-x86_64-0-Hourly2-GP3
+```
+:::
+
+`Hourly2` means the RHEL subscription is billed by the hour with the instance, so there's nothing to register. Your AMI ID will differ by region and release.
+
+## Launching the instance
+
+`minihost` only reads `/etc` and `/proc`, so the launch skips the S3 instance profile the labs attach. The `Name` tag makes the instance easy to find in the console (and easy to remember to terminate):
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+AMI_ID=$(aws ec2 describe-images \
+  --owners 309956199498 \
+  --filters "Name=name,Values=RHEL-9.*_HVM-*-x86_64-*" \
+            "Name=state,Values=available" \
+  --query "sort_by(Images, &CreationDate)[-1].ImageId" \
+  --output text \
+  --profile dev-deploy)
+
+RHEL_ID=$(aws ec2 run-instances \
+  --image-id "$AMI_ID" \
+  --instance-type t3.micro \
+  --key-name aws-dev \
+  --security-groups dev-sg \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=minihost-rhel9}]' \
+  --query "Instances[0].InstanceId" \
+  --output text \
+  --profile dev-deploy)
+```
+
+The instance starts in the `pending` state. `aws ec2 wait` checks it every 15 seconds and returns once it's `running`. Then I look up its public IP address:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+aws ec2 wait instance-running \
+  --instance-ids "$RHEL_ID" \
+  --profile dev-deploy
+
+RHEL_IP=$(aws ec2 describe-instances \
+  --instance-ids "$RHEL_ID" \
+  --query "Reservations[0].Instances[0].PublicIpAddress" \
+  --output text \
+  --profile dev-deploy)
+```
+
+If `ssh` times out in the next step, the port 22 rule in `dev-sg` probably doesn't match my current IP address.
+
+## Copying the files
+
+RHEL images on EC2 use the same login account as Amazon Linux: `ec2-user`. From the `minihost/` folder, I copy the Go binary and the two Bash files with `scp`:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+scp -i ~/.ssh/aws-dev.pem \
+  minihost bash/mini-host bash/mini-lib.sh \
+  ec2-user@"$RHEL_IP":~
+```
+
+The first connection asks me to confirm the server's fingerprint, because my laptop has never seen it. Type `yes`, then log in:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+ssh -i ~/.ssh/aws-dev.pem ec2-user@"$RHEL_IP"
+```
+
+## Running both versions
+
+I run both versions as `ec2-user`, an ordinary user, the way the scripts expect. Each report goes to a file, so `diff` can compare them:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+./minihost > go.txt
+./mini-host > bash.txt
+cat go.txt
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+== System ==
+  OS:                            Red Hat Enterprise Linux 9.8 (Plow)
+  Kernel:                        5.14.0-687.59.1.el9_8.x86_64
+  CPUs:                          2
+  Memory:                        0.7Gi total, 0.3Gi available
+
+== Listening TCP ports ==
+  Process owning each port:      needs root (see the end of this report)
+
+== Commands for your sudo administrator ==
+  These checks need root. Ask your sudo administrator to run them.
+
+# Process owning each port
+sudo ss -ltnp
+```
+:::
+
+The binary I built on Pop!\_OS ran on RHEL unchanged. `ldd` confirms why: `CGO_ENABLED=0` linked everything the program needs into the file.
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+ldd ./minihost
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+	not a dynamic executable
+```
+:::
+
+`diff` finds one difference between the two reports:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+diff bash.txt go.txt
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+6c6
+<   Memory:                        717Mi total, 353Mi available
+---
+>   Memory:                        0.7Gi total, 0.3Gi available
+```
+:::
+
+A `t3.micro` has less than 1 GiB of memory. `free -h` switches to `Mi` below that, but `Memory()` always prints `Gi`. Everything else matches line for line.
+
+## Without the helper file
+
+The real difference shows up when each program is copied alone. I put `mini-host` and `minihost` in a folder without `mini-lib.sh` and ran them again:
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+mkdir solo && cp mini-host minihost solo/ && cd solo
+./mini-host
+```
+
+::: {style="font-style: italic;"}
+```{verbatim}
+./mini-host: line 11: /home/ec2-user/solo/mini-lib.sh: No such file or directory
+```
+:::
+
+The `|| exit 1` stopped the script before it printed a line. `./minihost` printed the full report, because the `report` package was compiled into the binary. This is the second cost from [Why port the scripts?](../p1-pkgs-modules-libs/index.qmd#why-port-the-scripts) in action: the Bash version has to travel in pairs, and the Go version doesn't.
+
+## Terminating the instance
+
+The instance bills by the hour, RHEL subscription included. When I'm done, I terminate it from my laptop (not the instance):
+
+```{bash}
+#| eval: false
+#| code-fold: false
+#| echo: true
+aws ec2 terminate-instances \
+  --instance-ids "$RHEL_ID" \
+  --profile dev-deploy
+
+aws ec2 wait instance-terminated \
+  --instance-ids "$RHEL_ID" \
+  --profile dev-deploy
+```
+
+Terminating can't be undone, and the root volume goes with the instance. That's fine here, because the only files on it are the ones we copied.
+
+## Recap
+
+The `minihost` binary I built on Pop!\_OS ran on RHEL 9 unchanged, because `CGO_ENABLED=0` linked everything it needs into one file. Its report matched the Bash script's except for the memory units. Without `mini-lib.sh`, the Bash script stopped before printing a line, and `minihost` printed the full report.
+
+In the next post, we'll give `minihost` subcommands and flags, Go's answer to a Bash `case` statement and `getopts`.
+
+## Links
+
+* [DevOps for Data Science labs](https://mjfrigaard.github.io/do4ds-labs/)
+* [AWS CLI `ec2` command reference](https://docs.aws.amazon.com/cli/latest/reference/ec2/)
