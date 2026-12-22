@@ -59,13 +59,13 @@ After setting up VS Code and reading a lot of [Go documentation](https://go.dev/
 #
 # Usage: mini-host
 
-# report scripts keep going when one check fails, so -e is not set
+# Report scripts keep going when one check fails, so -e is not set
 set -uo pipefail
 
 # shellcheck source=mini-lib.sh
 . "$(dirname "$(readlink -f "$0")")/mini-lib.sh" || exit 1
 
-# print the OS name from /etc/os-release.
+# Print the OS name from /etc/os-release.
 os_name() {
   (
     # shellcheck source=/dev/null
@@ -105,23 +105,23 @@ I wanted `mini-host` to behave like the real scripts, so it also sources a `mini
 readonly ROOT_ADMIN="${POSIT_ROOT_ADMIN:-your sudo administrator}"
 DEFERRED=()
 
-# print a section heading.
+# Print a section heading.
 header() {
   printf '\n== %s ==\n' "$1"
 }
 
-# print one labeled value.
+# Print one labeled value.
 item() {
   printf '  %-30s %s\n' "$1:" "$2"
 }
 
-# record a root only check for the closing section.
+# Record a root only check for the closing section.
 defer() {
   DEFERRED+=("# $1"$'\n'"$2")
   item "$1" "needs root (see the end of this report)"
 }
 
-# print the deferred commands, if any.
+# Print the deferred commands, if any.
 print_deferred() {
   (( ${#DEFERRED[@]} == 0 )) && return 0
   header "Commands for ${ROOT_ADMIN}"
@@ -512,8 +512,9 @@ flowchart TD
     main --> system
 
     style internal fill:#FFFFFF,color:#000000,stroke:#333,stroke-width:1px,rx:10,ry:10
-    style report fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
-    style system fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
+    style main fill:#fdba74,color:#000000,stroke:#ea580c
+    style report fill:#67e8f9,color:#000000,stroke:#0891b2,rx:5,ry:5
+    style system fill:#fda4af,color:#000000,stroke:#e11d48,rx:5,ry:5
 ```
 
 The arrows only point down for two reasons: no package can import `package main`, and Go refuses to compile an import cycle.

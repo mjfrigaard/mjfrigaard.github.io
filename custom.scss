@@ -164,11 +164,124 @@ main.content {
   .term .cursor { animation: none; }
 }
 
-/* mermaid uses the light 'neutral' theme, so give it a light card */
+/* keyboard keys: darkly's kbd pads 6.9px on every side (a 32px box in a 14px line); make it a small keycap */
+kbd {
+  padding: .1em .4em;
+  font-size: .8em;
+  line-height: 1;
+  color: $body-color;
+  background: #1f2430;
+  border: 1px solid $panel-border;
+  border-bottom-width: 2px;
+  border-radius: .25rem;
+  box-shadow: none;
+  vertical-align: .05em;
+}
+
+/* where a shell block runs: `#| class-source: laptop` or `#| class-source: instance` */
+pre.sourceCode.laptop,
+pre.sourceCode.instance {
+  position: relative;
+  padding-top: 1.9em;
+  border-left: 3px solid;
+  &::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: .1em .6em;
+    font-family: $font-family-monospace;
+    font-size: .72rem;
+    font-weight: 600;
+    color: $page-bg;
+    border-bottom-right-radius: .25rem;
+  }
+}
+pre.sourceCode.laptop {
+  border-left-color: $accent-orange;
+  &::before { content: "Pop!_OS laptop"; background: $accent-orange; }
+}
+pre.sourceCode.instance {
+  border-left-color: $accent-cyan;
+  &::before { content: "RHEL 9 instance"; background: $accent-cyan; }
+}
+.code-copy-outer-scaffold pre.code-annotated:is(.laptop, .instance) {
+  padding-top: 2.2em;
+}
+
+/* mermaid uses a light theme, so give it a light card (diagrams without a caption) */
 svg.mermaid-js {
-  background: #e4e4e7;
+  background: #ececef;
   border-radius: .5rem;
   padding: .5rem;
+}
+
+/* mermaid figures as terminal windows: the caption becomes the title bar */
+figure:has(svg.mermaid-js) {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $panel-border;
+  border-radius: .5rem;
+  overflow: hidden;
+  background-color: #ececef;
+  background-image: radial-gradient(#c4c4cc 1px, transparent 1px);
+  background-size: 16px 16px;
+  transition: border-color .2s, box-shadow .2s;
+  &:hover {
+    border-color: $accent-cyan;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  }
+  > div { padding: 1rem; }
+  svg.mermaid-js { background: transparent; padding: 0; }
+  figcaption {
+    order: -1;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: .45rem .75rem;
+    background: #1f2430;
+    border-bottom: 1px solid $panel-border;
+    color: #9ca3af;
+    font-family: $font-family-monospace;
+    font-size: .8rem;
+    text-align: left;
+    /* three window dots */
+    &::before {
+      content: "";
+      flex: none;
+      width: .7rem;
+      height: .7rem;
+      margin-right: 2.9rem;
+      border-radius: 50%;
+      background: $accent-rose;
+      box-shadow: 1.1rem 0 0 $accent-orange, 2.2rem 0 0 $term-green;
+    }
+  }
+}
+
+/* architecture diagrams: the default group border is too pale for the card */
+svg.mermaid-js .architecture-groups .node-bkg {
+  stroke: #52525b !important;
+  stroke-width: 1.5px !important;
+}
+
+/* nodes lift on hover; solid edges march in their direction while the figure is hovered */
+svg.mermaid-js .node:hover,
+svg.mermaid-js .architecture-service:hover {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .3));
+}
+
+@keyframes mermaid-flow { to { stroke-dashoffset: -20; } }
+
+figure:has(svg.mermaid-js):hover path.flowchart-link.edge-pattern-solid {
+  stroke-dasharray: 6 4 !important;
+  animation: mermaid-flow .8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  figure:has(svg.mermaid-js):hover path.flowchart-link.edge-pattern-solid {
+    stroke-dasharray: none !important;
+    animation: none;
+  }
 }
 
 /* site code style gives mermaid <code> labels dark bars; inherit the node's text */
